@@ -97,9 +97,14 @@
       const entry = raw.plans && hasOwn(raw.plans, lab) ? raw.plans[lab] : null;
       const rawId = entry && typeof entry.id === 'string' ? entry.id : base.plans[lab].id;
       const plan = rawId === 'none' ? null : getPlan(catalog, rawId);
-      const validId = rawId === 'none' ? 'none' : (plan && plan.lab === lab ? rawId : base.plans[lab].id);
+      // A missing SKU can return on the next refresh. Keep its identity and fee together.
+      const missingPlanPrefixes = {openai:/^(?:chatgpt|openai)[_-]/, anthropic:/^(?:claude|anthropic)[_-]/,
+        google:/^(?:google|gemini)[_-]/, xai:/^(?:xai|x|supergrok)(?:[_-]|$)/};
+      const canKeep = rawId === 'none' || (plan ? plan.lab === lab :
+        /^[a-z0-9][a-z0-9._-]{0,127}$/i.test(rawId) && missingPlanPrefixes[lab].test(rawId));
+      const validId = canKeep ? rawId : base.plans[lab].id;
       let fee = null;
-      if (validId !== 'none' && entry && entry.fee != null) {
+      if (validId === rawId && validId !== 'none' && entry && entry.fee != null) {
         const n = Number(entry.fee);
         if (Number.isFinite(n) && n >= 0 && n <= 100000) fee = Math.round(n * 100) / 100;
       }
@@ -218,6 +223,12 @@
       };
     }
 
+    if (['retired', 'withdrawn', 'expired'].includes(plan.status)) {
+      return {mode, omitted:true, status:'retired_plan', reasonCode:'retired_plan',
+        shortReason:plan.name + ' withdrawn', reason:plan.name + ' is no longer offered for this subscription',
+        val:null, apiCost, plan, lane:null, comparable:false, poolKey:null, weeklyPoolKey:null};
+    }
+
     const key = `${planId}::${model.family}`;
     const row = hasOwn(catalog?.allowances, key) ? catalog.allowances[key] : null;
     if (!row) {
@@ -229,6 +240,12 @@
       };
     }
 
+    if (row.status === 'retired' || row.status === 'withdrawn') {
+      return {mode, omitted:true, status:'withdrawn_model', reasonCode:'withdrawn_model',
+        shortReason:'Model removed from ' + plan.name, reason:row.evidence?.note || 'The seller ended coverage on ' + plan.name,
+        val:null, apiCost, plan, lane:null, comparable:false, poolKey:null, weeklyPoolKey:null,
+        sourceUrl:row.evidence?.sourceUrl || null};
+    }
     // Target promo expiry check (explicit status OR clock past expiresAt)
     const expMs = row.expiresAt ? Date.parse(row.expiresAt) : NaN;
     if (row.status === 'expired' || (Number.isFinite(expMs) && nowMs > expMs)) {
@@ -241,6 +258,44 @@
       };
     }
 
+    const allowEstimates = profile?.estimate !== undefined ? !!profile.estimate : PUBLIC_DEFAULT_ESTIMATES;
+    const estimate = row.priceEstimate;
+    const weeklyAvailable = row.allowanceWk > 0 && row.period === 'week' && row.pool && !['unknown_pool','unclassified_pool'].includes(row.pool);
+    const fee = labCfg?.fee != null && Number.isFinite(labCfg.fee) && labCfg.fee >= 0 ? labCfg.fee : plan.fee;
+    const use = Number.isFinite(profile?.use) && profile.use > 0 && profile.use <= 1 ? profile.use : 1;
+    if (mode === 'plan' && !opts.requireWeekly && !(Number.isFinite(fee) && fee >= 0)) {
+      return {mode, omitted:true, status:'missing_fee', reasonCode:'missing_fee', shortReason:'Monthly fee unknown',
+        reason:'No confirmed or custom monthly fee for ' + plan.name, val:null, apiCost, plan, comparable:false};
+    }
+    if (estimate && mode === 'plan' && !opts.requireWeekly && allowEstimates) {
+      const own = profile?.fableCap === 'own' && /^claude-fable(?:-|$)/.test(model.family);
+      const ratio = own ? estimate.ownPriceRatio : estimate.priceRatio;
+      if (own && !Number.isFinite(ratio) && !weeklyAvailable) {
+        return {mode, omitted:true, status:'missing_scoped_price', reasonCode:'missing_scoped_price',
+          shortReason:'Fable-only price unavailable', reason:'Only the shared-plan price is documented for ' + plan.name,
+          val:null, apiCost, plan, lane:null, comparable:false, poolKey:null, weeklyPoolKey:null};
+      }
+      if (ratio > 0 && Number.isFinite(ratio) && estimate.observedFee > 0) {
+        // Obtain capacity only from a separate weekly observation. A dollar ratio
+        // can price the task even when no quota meter has ever been observed.
+        const weekly = weeklyAvailable ? priceTask(catalog, model, profile, {...opts, price:'pct', requireWeekly:true}) : null;
+        const planCost = apiCost * ratio * (fee / estimate.observedFee) / use;
+        return {...(weekly && !weekly.omitted ? weekly : {}), mode, omitted:false, status:'ok', reasonCode:'ok',
+          val:planCost, apiCost, planCost, plan, fee, use, lane:2, isLane2:true, isEstimated:true, comparable:true,
+          mark:'bead_ring', poolKey:'plan_usd|' + basis, poolLabel:weekly?.poolLabel || plan.name,
+          weeklyPoolKey:weekly?.weeklyPoolKey || null, sourceClass:'price_ratio', sourceLabel:estimate.source === 'rap' ? 'Real API Pricing plan-price estimate' : 'Priors plan-price estimate',
+          confidence:estimate.confidence, dataDate:estimate.dataDate, evidence:estimate.evidence,
+          note:estimate.evidence?.note, staleSince:estimate.staleSince || null};
+      }
+    }
+    if (!weeklyAvailable && (estimate || catalog.refresh)) {
+      const hidden = mode === 'plan' && !opts.requireWeekly && estimate && !allowEstimates;
+      return {mode, omitted:true, status:hidden ? 'estimates_off' : 'no_weekly_evidence',
+        reasonCode:hidden ? 'estimates_off' : 'no_weekly_evidence',
+        shortReason:hidden ? 'Estimates off' : 'Weekly quota unverified',
+        reason:hidden ? 'Plan-price estimates are hidden' : row.sourceClass === 'conflict' ? row.evidence.note : 'No verified weekly quota and pool for this model on ' + plan.name,
+        val:null, apiCost, plan, lane:null, comparable:false, poolKey:null, weeklyPoolKey:null};
+    }
     if (row.period !== 'week' && (mode === 'pct' || opts.requireWeekly)) {
       return {
         mode, omitted: true, status: 'unsupported_period', reasonCode: 'unsupported_period',
@@ -250,7 +305,6 @@
       };
     }
 
-    const allowEstimates = profile?.estimate !== undefined ? !!profile.estimate : PUBLIC_DEFAULT_ESTIMATES;
     if (row.lane === 2 && !allowEstimates) {
       return {
         mode, omitted: true, status: 'estimates_off', reasonCode: 'estimates_off',
@@ -277,8 +331,6 @@
     const hasSubCap = subCap < 1;
     const fableCapMode = profile?.fableCap === 'own' ? 'own' : 'shared';
     const W = (hasSubCap && fableCapMode === 'own') ? (A * subCap) : A;
-    const fee = (labCfg?.fee != null && Number.isFinite(labCfg.fee) && labCfg.fee >= 0) ? labCfg.fee : plan.fee;
-    const use = (Number.isFinite(profile?.use) && profile.use > 0 && profile.use <= 1) ? profile.use : 1;
     const weeks = row.weeks || 4;
 
     const planCost = (apiCost * fee) / (weeks * W * use);
@@ -333,6 +385,7 @@
       sourceLabel: formatSourceLabel(row.sourceClass),
       confidence: row.confidence,
       dataDate: row.dataDate,
+      staleSince: row.staleSince || null,
       evidence: row.evidence,
       caveat: row.evidence?.caveat || null,
       note: row.evidence?.note || null,

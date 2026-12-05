@@ -106,6 +106,21 @@ test('1. Compiled schema v3 catalog, 4 labs x 13 plans, numeric warningCount, an
   assert.ok('claude_pro::claude-opus-5-5' in cMut.allowances);
 });
 
+test('Gemini workload in the December quota feed produces its reported weekly allowance', () => {
+  const points = makeMinimalValidPoints();
+  const row = points.find(p => p.id === 'google_ai_pro_us::gemini-4-neon');
+  Object.assign(row, {
+    workload: 'gemini', confidence: 'medium', real_usd_per_mtok: 0.028929088,
+    list_price: { cached: 0.15, input: 3, output: 15 },
+  });
+  const catalog = compileAllowances(points, LIVE_MODELS);
+  const neon = catalog.allowances[row.id];
+  // The feed's 90% cached, 9.5% fresh input and 0.5% output mix costs $0.495/M tokens.
+  const expected = (19.99 / 4) * (0.495 / row.real_usd_per_mtok);
+  assert.ok(Math.abs(neon.allowanceWk - expected) < 1e-8);
+  assert.equal(neon.evidence.workload, 'gemini');
+});
+
 test('2. Evidence precedence: active direct low-confidence beats proxy; expired promo beats direct', () => {
   assert.equal(CAT.allowances['claude_pro::claude-sonnet-5-5'].sourceClass, 'measured_low');
   assert.equal(CAT.allowances['claude_pro::claude-sonnet-5-5'].lane, 2);

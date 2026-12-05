@@ -996,16 +996,8 @@ async function runAt01(chromium, webkit, baseUrl) {
 // =========================================================================
 async function runAt03(chromium, baseUrl) {
   const baseHtml = execFileSync('git', ['show', 'origin/main:index.html'], { cwd: ROOT, encoding: 'utf8' });
-  const baseShares = execFileSync('git', ['show', 'origin/main:data/plan-shares.js'], { cwd: ROOT, encoding: 'utf8' });
-  const curShares = fs.readFileSync(path.join(ROOT, 'data/plan-shares.js'), 'utf8');
-  assert.equal(curShares, baseShares, 'data/plan-shares.js must remain byte-identical to origin/main');
-
-  const extractDerive = (src) => {
-    const m = src.match(/function planShareOf\(m\)[\s\S]*?function derive\(\)[\s\S]*?\n  \}/);
-    return m ? m[0] : null;
-  };
-  assert.equal(extractDerive(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')), extractDerive(baseHtml), 'planShareOf/derive() must remain byte-identical to origin/main');
-
+  // Use the same current catalog in both pages. The refresh can change its
+  // rows and attribution; legacy task and price calculations must still agree.
   const browser = await chromium.launch({ headless: true });
   try {
     // 0. Exact numerical parity of planCost & planTasks against origin/main index.html!
@@ -1241,7 +1233,7 @@ async function runAt03(chromium, baseUrl) {
     }
     await failCtx.close();
 
-    console.log('PASS AT-03 (legacy byte & numerical parity, all 4 legacy URLs & X/Y exports incl. missing plan-math.js, cross-catalog + 121/1001-char sync, same-name import preservation, fail-closed missing plan-math.js export/sync/503-retry)');
+    console.log('PASS AT-03 (legacy numerical parity, all 4 legacy URLs & X/Y exports incl. missing plan-math.js, cross-catalog + 121/1001-char sync, same-name import preservation, fail-closed missing plan-math.js export/sync/503-retry)');
   } finally {
     await browser.close();
   }
@@ -1254,20 +1246,17 @@ async function runAt03(chromium, baseUrl) {
 async function runAt04(chromium, webkit) {
   const siteDir = path.join(ROOT, '_site');
   const siteIndex = path.join(siteDir, 'index.html');
-  const standalonePath = path.join(ROOT, 'AI Model Frontier.html');
+  const standalonePath = path.join(siteDir, 'AI Model Frontier.html');
   assert.equal(fs.existsSync(siteIndex), true, '_site/index.html must exist before --at04');
   assert.equal(fs.existsSync(standalonePath), true, 'AI Model Frontier.html must exist before --at04');
 
-  const repoCatRaw = fs.readFileSync(path.join(ROOT, 'data/plan-allowances.js'), 'utf8');
-  const siteCatPath = path.join(siteDir, 'data/plan-allowances.js');
-  assert.equal(fs.existsSync(siteCatPath), true, '_site/data/plan-allowances.js must exist');
-  const siteCatRaw = fs.readFileSync(siteCatPath, 'utf8');
-  const repoCatSha = crypto.createHash('sha256').update(repoCatRaw).digest('hex').slice(0, 8);
-  const siteCatSha = crypto.createHash('sha256').update(siteCatRaw).digest('hex').slice(0, 8);
-  assert.equal(repoCatSha, '4af5bdbd', `Expected repo catalog SHA 4af5bdbd, got ${repoCatSha}`);
-  assert.equal(siteCatSha, '4af5bdbd', `Expected _site catalog SHA 4af5bdbd, got ${siteCatSha}`);
+  const state = JSON.parse(fs.readFileSync(path.join(siteDir, 'data/subscription-state.json'), 'utf8'));
+  const snapshotId = crypto.createHash('sha256').update(JSON.stringify(state)).digest('hex');
   const standaloneRaw = fs.readFileSync(standalonePath, 'utf8');
-  assert.equal(standaloneRaw.includes(repoCatRaw.trim()), true, 'Standalone AI Model Frontier.html must inline exact data/plan-allowances.js');
+  for (const filename of ['plan-allowances.js', 'plan-shares.js']) {
+    const contents = fs.readFileSync(path.join(siteDir, 'data', filename), 'utf8');
+    assert.ok(standaloneRaw.includes(contents.trim().replace(/<\//g,'<\\/')), 'Standalone must inline the current ' + filename);
+  }
   assert.equal(/<script(?=[\s/])(?:[^>"']|"[^"]*"|'[^']*')*(?:[\s/]|(?<=["']))src\s*=/i.test(standaloneRaw), false, 'Standalone AI Model Frontier.html must contain zero external <script src=> tags');
   assert.equal(/window\.__AIMF_SUB\b/.test(standaloneRaw), false, 'Standalone bundle must not contain production test hooks');
 
@@ -1311,6 +1300,7 @@ async function runAt04(chromium, webkit) {
         return {
           price: activePill,
           chartTitle,
+          snapshotId: cat.refresh.id, sharesId: window.PLAN_SHARES.refreshId,
           catalogDate: cat.catalogDate,
           sourceRevision: cat.sourceRevision,
           totalRows: cat.accounting.totalCompiledRows,
@@ -1339,16 +1329,14 @@ async function runAt04(chromium, webkit) {
     const webStandalone = await inspectTarget(bWeb, fileUrl, 'WebKit standalone');
 
     assert.equal(chromSite.price, 'plan');
-    assert.equal(chromSite.sourceRevision.slice(0, 8), '9c8ffc03');
-    assert.equal(chromSite.totalRows, 58);
-    assert.equal(chromSite.dotCount, 16);
-    assert.equal(chromSite.ringCount, 0);
-    assert.ok(chromSite.omissionsText.includes('Claude Fable 5.1'));
+    assert.equal(chromSite.snapshotId, snapshotId);
+    assert.equal(chromSite.sharesId, snapshotId);
+    assert.ok(chromSite.totalRows > 0 && chromSite.dotCount + chromSite.ringCount > 0, 'Current subscription data produces chart points');
     assert.deepEqual(chromStandalone, chromSite, 'Chromium standalone diverged from _site');
     assert.deepEqual(webSite, chromSite, 'WebKit _site diverged from Chromium _site');
     assert.deepEqual(webStandalone, chromSite, 'WebKit standalone diverged from _site');
 
-    console.log(`PASS AT-04 (Chromium + WebKit: _site/index.html & offline AI Model Frontier.html identical rev=9c8ffc03 rows=58 dots=${chromSite.dotCount} rings=${chromSite.ringCount})`);
+    console.log(`PASS AT-04 (Chromium + WebKit: _site/index.html & offline AI Model Frontier.html identical rev=${chromSite.sourceRevision.slice(0,8)} rows=${chromSite.totalRows} dots=${chromSite.dotCount} rings=${chromSite.ringCount})`);
   } finally {
     await bChrom.close();
     await bWeb.close();
@@ -1368,7 +1356,7 @@ async function main() {
   try {
     if (runAll || onlyAt01) await runAt01(chromium, webkit, url);
     if (runAll || onlyAt03) await runAt03(chromium, url);
-    if (onlyAt04 || (runAll && fs.existsSync(path.join(ROOT, '_site/index.html')) && fs.existsSync(path.join(ROOT, 'AI Model Frontier.html')))) {
+    if (onlyAt04 || (runAll && fs.existsSync(path.join(ROOT, '_site/index.html')) && fs.existsSync(path.join(ROOT, '_site/AI Model Frontier.html')))) {
       await runAt04(chromium, webkit);
     }
   } finally {

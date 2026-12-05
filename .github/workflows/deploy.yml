@@ -15,6 +15,7 @@ on:
 permissions:
   contents: read
   actions: read
+  deployments: read # distinguish first installation from an unreadable previous publication
   pages: write
   id-token: write
 
@@ -46,7 +47,8 @@ jobs:
           mkdir -p _site/data
           cp index.html aa-data.js scoring.js priors-fit.js _site/
           cp plan-math.js _site/
-          cp data/models.js data/external.js data/plan-shares.js data/plan-allowances.js _site/data/
+          cp data/models.js data/external.js data/plan-shares.js data/plan-allowances.js data/subscription-state.json _site/data/
+          cp "AI Model Frontier.html" _site/
       - uses: actions/configure-pages@v5
         if: steps.refresh.outputs.deploy == 'true'
       - uses: actions/upload-pages-artifact@v4

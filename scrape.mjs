@@ -10,6 +10,7 @@ import { missingSpeedFields } from './speed-health.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { refreshSubscriptions } from './scripts/refresh-subscriptions.mjs';
 import { buildStandalone } from './scripts/build-standalone.mjs';
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36';
@@ -95,6 +96,8 @@ fs.writeFileSync(process.env.SPEED_COMPARISON_PATH || path.join(os.tmpdir(), 'ai
 fs.mkdirSync(here('./data/'), { recursive: true });
 fs.writeFileSync(here('./data/models.json'), JSON.stringify(out));
 fs.writeFileSync(here('./data/models.js'), `window.AA_DATA = ${JSON.stringify(out)};\n`);
+
+await refreshSubscriptions({root:SCRIPT_ROOT, models:out.models});
 
 // Self-contained copy: index.html with the scraper and data inlined via the shared bundler
 // (scripts/build-standalone.mjs), preserving VM-slice compatibility for host tests.

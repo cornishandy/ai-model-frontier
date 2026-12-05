@@ -60,6 +60,7 @@ export const PRESETS = {
 
 export const MIXES = {
   standard:  { cached: 0.97, input: 0.025, write5m: 0,     output: 0.005 },
+  gemini:    { cached: 0.90, input: 0.095, write5m: 0,     output: 0.005 },
   lowCache:  { cached: 0.85, input: 0.145, write5m: 0,     output: 0.005 },
   anthropic: { cached: 0.97, input: 0,     write5m: 0.025, output: 0.005 },
 };
@@ -467,7 +468,7 @@ export function compileAllowances(rapPoints, aaModels = [], meta = {}) {
     const workload = p.workload;
     const confidence = p.confidence;
     const dataDate = String(p.data_date || '');
-    if (!Number.isFinite(real) || real <= 0 || !['standard', 'lowCache', 'anthropic', 'measured'].includes(workload) ||
+    if (!Number.isFinite(real) || real <= 0 || !(workload === 'measured' || Object.hasOwn(MIXES, workload)) ||
         !['high', 'medium', 'low'].includes(confidence) || !isValidDateStr(dataDate)) {
       accounting.rejectedInvalid++;
       accounting.warnings.push(`Rejected malformed fields on ${key}`);

@@ -8,7 +8,7 @@ Interactive charts built from the [Artificial Analysis](https://artificialanalys
   on every push to `main` and every 30 minutes (:17 and :47 past each hour UTC). GitHub's schedule is best effort:
   scheduled runs have been starting 4–8 hours late, and under load some may be dropped. The fresh data goes into the
   deployed site only, nothing is committed. If the scrape fails on a scheduled or manual run, the run fails and the previous
-  deployment stays up. If it fails on a push, the copy committed in `data/` is deployed with the new code.
+  deployment stays up. A push also retains the existing deployment if the previous subscription snapshot cannot be verified.
   Run it by hand from the repo's Actions tab ("Deploy site" → Run workflow).
   GitHub pauses scheduled workflows after 60 days without repo activity; re-enable it in the Actions tab if that happens.
 - **Update data** button (top right) pulls the latest numbers straight from artificialanalysis.ai
@@ -224,9 +224,10 @@ Interactive charts built from the [Artificial Analysis](https://artificialanalys
   Tasks a month on your plan and the subscription table all use them.
 - **Subscription price lens (`Price: API $ · Plan $ · % of week`)**: sits above the chart whenever `Cost per task` or
   `Cost per task, your benchmarks` is on either axis. First visit opens on **Plan $** using Example entry plans
-  (Claude Pro, ChatGPT Plus, Google AI Pro, SuperGrok) and the static MIT-attributed weekly allowance catalog
-  (`data/plan-allowances.js`, compiled from [Real API Pricing](https://github.com/Fei2411/real-api-pricing) via
-  `scripts/build-allowances.mjs`, engine in `plan-math.js`). Monthly plan fees are allocated over four weeks per month
+  (Claude Pro, ChatGPT Plus, Google AI Pro, SuperGrok) and the subscription catalog produced by `scripts/refresh-subscriptions.mjs`.
+  The scheduled build reads seller terms, [Real API Pricing](https://github.com/Fei2411/real-api-pricing) and dated
+  [Priors](https://mypriors.com) observations. Each run carries validated records forward from the previous Pages deployment.
+  A dated plan-price ratio supports dollar estimates. Weekly comparisons require a matching quota pool and reset period. Monthly plan fees are allocated over four weeks per month
   at your chosen utilization. Measured and scaled allowances drive the Pareto frontier; low-confidence and proxy
   estimates show an outer bead ring (`≈`) and never move the frontier. **Your plans** edits per-lab plans, monthly fee
   overrides, utilization, the Claude Max Fable 5.2 meter (Shared limit vs. Fable-only 50% cap), and estimate visibility;

@@ -2084,13 +2084,13 @@
     const pick = SUB_PLANS[lab], chosen = pick && pick !== 'median' ? shares.find((x) => x.r[0] === pick) : null;
     const pct = (v) => (v * 100 >= 10 ? Math.round(v * 100) : +(v * 100).toPrecision(2)) + '%';
     const when = (w) => String(w).split('~').map((d) => d.length === 7 ? new Date(d + '-15T12:00:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })).join('–');
-    const tail = (x) => `${x.r[4]} confidence, measured ${when(x.r[5])}${x.est ? ', API list price estimated' : ''}`;
-    if (chosen) return { share: chosen.share, note: `On ${chosen.r[0]}: ${pct(chosen.share)} of API price (Real API Pricing, ${tail(chosen)})` };
+    const tail = (x) => `${x.r[4]} confidence, ${x.r[6] || 'Real API Pricing'} · ${when(x.r[5])}${x.est ? ', API list price estimated' : ''}`;
+    if (chosen) return { share: chosen.share, note: `On ${chosen.r[0]}: ${pct(chosen.share)} of API price (${tail(chosen)})` };
     const sorted = shares.slice().sort((a, b) => a.share - b.share), n = sorted.length, mid = n % 2 ? sorted[(n - 1) / 2] : null;
     const share = mid ? mid.share : (sorted[n / 2 - 1].share + sorted[n / 2].share) / 2;
     const missing = pick && pick !== 'median' ? pick : '', how = n === 1 ? `on ${sorted[0].r[0]}` : `the median of ${n} plans`;
     const head = missing ? `No ${missing} data for this model, so ${how}` : how[0].toUpperCase() + how.slice(1);
-    return { share, sub: missing, thin: n === 1 && sorted[0].r[4] === 'low', note: `${head}: ${pct(share)} of API price${n > 1 ? '\n' + sorted.map((x) => `${x.r[0]} ${pct(x.share)} · ${x.r[4]} · ${when(x.r[5])}${x.est ? ' · list price estimated' : ''}`).join('\n') : ` · ${tail(sorted[0])}`}\n${n > 1 ? 'Each plan: share · confidence · when measured. ' : ''}Source: Real API Pricing` };
+    return { share, sub: missing, thin: n === 1 && sorted[0].r[4] === 'low', note: `${head}: ${pct(share)} of API price${n > 1 ? '\n' + sorted.map((x) => `${x.r[0]} ${pct(x.share)} · ${x.r[4]} · ${when(x.r[5])}${x.est ? ' · list price estimated' : ''}`).join('\n') : ` · ${tail(sorted[0])}`}\n${n > 1 ? 'Each plan: share · confidence · when measured. ' : ''}Sources: ${[...new Set(sorted.map(x => x.r[6] || 'Real API Pricing'))].join(', ')}` };
   }
   let deriveMix;
   function derive() {
@@ -4381,10 +4381,10 @@
     const base = (m.familyName || m.name || '').replace(/^Claude |^Gemini\s+(?:4|3\.8)\s+|^Gemini /, '');
     return narrow ? base.replace(/^GPT-6\.2 /, 'GPT ') : base;
   };
-  function subPriceOf(m, metricKey = 'costPerTask', prof = subProfile, mode = S.price) {
+  function subPriceOf(m, metricKey = 'costPerTask', prof = subProfile, mode = S.price, requireWeekly = false) {
     if (!PM) return null;
     const key = subAxisKey(metricKey) ? metricKey : 'costPerTask';
-    return PM.priceTask(PLAN_CAT, m, prof, { price: mode, basis: BASIS, apiCost: m[key], ...subNowOpt() });
+    return PM.priceTask(PLAN_CAT, m, prof, { price: mode, requireWeekly, basis: BASIS, apiCost: m[key], ...subNowOpt() });
   }
   function effectiveMetric(k, active = subLensActive(), mode = S.price) {
     if (!active || !subAxisKey(k)) return METRICS[k];
@@ -4410,6 +4410,10 @@
   function effectiveDescOf(k, active = subLensActive(), mode = S.price) {
     if (active && subAxisKey(k)) {
       if (mode === 'plan') {
+        if (PLAN_CAT.refresh) {
+          const task = k === 'myCost' ? 'a task on your selected benchmarks' : 'an Intelligence Index task';
+          return 'Estimated subscription dollars for ' + task + ', using your monthly fee and selected utilization. Hover over a point for its price evidence.';
+        }
         return k === 'myCost'
           ? 'Estimated share of your monthly subscription fee per task on the benchmarks you picked, allocated across four weeks per month at your selected utilization.'
           : 'Estimated share of your monthly subscription fee per Intelligence Index task, allocated across four weeks per month at your selected utilization.';
@@ -4421,6 +4425,16 @@
     return descOf(k);
   }
   function subCatalogAttributionHtml() {
+    if (PLAN_CAT.refresh) {
+      const names = {rap:'Real API Pricing',priors:'Priors',openai:'OpenAI',anthropic:'Anthropic',google:'Google',xai:'xAI'};
+      const statuses = Object.entries(PLAN_CAT.refresh.sources).map(([name,s]) => {
+        const status = s.staleSince ? (s.lastSuccess ? 'unavailable; last successful check ' + s.lastSuccess : 'unavailable; no verified refresh') :
+          s.missing ? 'partial coverage; retained dated records' : 'source date ' + s.date;
+        return esc(names[name] || name) + ' · ' + esc(status);
+      });
+      return 'Weekly allowances use four weeks per month. Price-ratio estimates use the observed subscription and API prices. ' + statuses.join(' · ') +
+        ' · <a href="https://github.com/Fei2411/real-api-pricing">Real API Pricing</a> and <a href="https://github.com/adamholter/priors">Priors</a> (MIT).';
+    }
     return `${esc(PM.DISCLOSURES.fourWeeks)} Catalog ${esc(PLAN_CAT.catalogDate || '')} (<a href="https://github.com/Fei2411/real-api-pricing" target="_blank" rel="noopener">Real API Pricing</a>, ${esc(PLAN_CAT.license || 'MIT')}, Copyright © 2026 Fei2411).`;
   }
   function profileMatchesPreset(prof, presetName) {
@@ -4443,7 +4457,7 @@
       id: m.id, m, name: m.familyName || m.name, short: subShortName(m, true),
       familyName: m.familyName, effort: m.effort, lab: PM.normalizeLab(m.creatorSlug),
       score: m[scoreKey],
-      price: subPriceOf(m, costKey, prof, mode),
+      price: subPriceOf(m, costKey, prof, mode === 'tasks_week' ? 'plan' : mode, mode === 'tasks_week'),
     }));
     return PM.evaluateComparison(items, { mode, yField: 'score', xBetter, yBetter });
   }
@@ -4526,7 +4540,11 @@
       const row = document.createElement('div');
       row.className = 'lab-row';
       const labPlans = Object.values(PLAN_CAT.plans || {}).filter((p) => p.lab === l.id);
-      const optsHtml = `<option value="none">No plan</option>` + labPlans.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+      const optsHtml = '<option value="none">No plan</option>' + labPlans.map((p) => {
+        const label = p.sellerName && p.sellerName !== p.name ? p.sellerName + ' (' + p.name + ')' : p.name;
+        const ended = ['retired','expired','withdrawn'].includes(p.status);
+        return `<option value="${esc(p.id)}">${esc(label)}${ended ? ' (withdrawn)' : ''}</option>`;
+      }).join('');
       row.innerHTML = `<label><span class="lab-dot" style="background:${l.color}"></span>${esc(l.label)}</label><select data-lab="${l.id}" aria-label="${esc(l.label)} plan">${optsHtml}</select><input type="text" inputmode="decimal" data-fee-lab="${l.id}" aria-label="${esc(l.label)} monthly fee in dollars" />`;
       const sel = row.querySelector('select'), inp = row.querySelector('input');
       sel.addEventListener('change', (e) => {
@@ -4592,7 +4610,10 @@
         const { sel, inp } = nodes[l.id];
         const cfg = subProfile.plans[l.id] || { id: 'none', fee: null };
         const selPlan = PLAN_CAT.plans[cfg.id];
-        const activeFee = cfg.fee != null ? cfg.fee : (selPlan ? selPlan.fee : '');
+        const activeFee = cfg.fee ?? selPlan?.fee ?? '';
+        if (!selPlan && cfg.id !== 'none' && ![...sel.options].some(o => o.value === cfg.id)) {
+          sel.add(new Option(cfg.id + ' (saved plan, currently unavailable)', cfg.id));
+        }
         const errObj = subFeeErrors[l.id];
         const feeVal = errObj ? errObj.raw : activeFee;
         if (sel.value !== cfg.id) sel.value = cfg.id;
@@ -4635,7 +4656,7 @@
     if (!subTasksOpen) return;
     const legacy = legacyAxisActive();
     const costKey = subAxisKey(S.x) ? S.x : subAxisKey(S.y) ? S.y : 'costPerTask';
-    const evalRes = legacy ? { plotted: [] } : evalSubItems(chosenModels, subProfile, 'plan', costKey, S.y === costKey ? 'intelligence' : S.y);
+    const evalRes = legacy ? { plotted: [] } : evalSubItems(chosenModels, subProfile, 'tasks_week', costKey, S.y === costKey ? 'intelligence' : S.y);
     const rows = evalRes.plotted.slice().sort((a, b) => (b.price.tasksPerWeek || 0) - (a.price.tasksPerWeek || 0));
     const emptyEl = $('tasksEmpty'), wrapEl = $('tasksTableWrap'), chartEl = $('tasksChartWrap');
     $('toggleTasksChartBtn').setAttribute('aria-pressed', String(subTasksChartOpen));
@@ -7961,11 +7982,14 @@
     let subBlock = '';
     if (subOn && pr && !pr.omitted) {
       const est = pr.lane === 2;
+      const sourceUrl = pr.evidence?.sourceUrl;
+      const source = typeof sourceUrl === 'string' && /^https:\/\//i.test(sourceUrl)
+        ? `<a href="${esc(sourceUrl)}" target="_blank" rel="noopener">${esc(pr.sourceLabel)}</a>` : esc(pr.sourceLabel);
       subBlock = `<div class="t-cmp" style="padding-top:6px"><div style="font-variant-numeric:tabular-nums">Plan $: <b>${esc(PM.fmtPlanUsd(pr.planCost, est))}</b> · % of week: <b>${esc(PM.fmtPct(pr.pctSelected, est))}</b></div>` +
-        `<div class="note" style="font-variant-numeric:tabular-nums">Plan capacity: ${esc(PM.fmtTasksWk(pr.tasksPerWeek, est))} tasks/wk${pr.hasSubCap ? ' (50% cap)' : ''} · ${esc(pr.poolLabel)}</div>` +
+        `<div class="note" style="font-variant-numeric:tabular-nums">${Number.isFinite(pr.tasksPerWeek) ? 'Plan capacity: ' + esc(PM.fmtTasksWk(pr.tasksPerWeek, est)) + ' tasks/wk' : 'Weekly quota unverified'}${pr.hasSubCap ? ' (50% cap)' : ''} · ${esc(pr.poolLabel)}</div>` +
         (pr.hasSubCap ? `<div class="note" style="font-variant-numeric:tabular-nums">Shared limit: ${esc(PM.fmtPlanUsd(pr.planCostShared))} (${esc(PM.fmtPct(pr.pctShared))}) · Fable-only 50% cap: ${esc(PM.fmtPlanUsd(pr.planCostOwn))} (${esc(PM.fmtPct(pr.pctOwn))}) — active: <b>${pr.fableCapMode === 'own' ? 'Fable-only' : 'Shared limit'}</b></div>` : '') +
         (pr.caveat ? `<div class="note">${esc(pr.caveat)}</div>` : pr.note ? `<div class="note">${esc(pr.note)}</div>` : '') +
-        `<div class="note">Source: ${esc(pr.sourceLabel)} · measured ${esc(pr.dataDate || '')}</div></div>`;
+        `<div class="note">Source: ${source} · ${esc(pr.dataDate || '')}${pr.staleSince ? ' · last-known observation' : ''}</div></div>`;
     }
     // the rows the comparison already shows (in its "This" column) aren't repeated below it
     const rows = [S.y, S.x, ...['intelligence', 'costPerTask', 'costToRun', 'priceBlended', 'tokensPerTask', 'outputSpeed', 'e2eMean'].filter((k) => k !== S.x && k !== S.y)]

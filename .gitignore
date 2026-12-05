@@ -3,6 +3,7 @@
 AI Model Frontier.html
 _site/
 data/models.json
+data/subscription-state.json
 # personal backup of an old saved view (it's also in the sync gist)
 my-earlier-view.json
 
