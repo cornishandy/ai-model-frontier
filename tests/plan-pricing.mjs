@@ -494,3 +494,33 @@ test('10. Local profile persistence, sanitization & malformed-storage recovery',
   fakeStorage.setItem(PM.PLANS_STORAGE_KEY, '{not valid json');
   assert.equal(PM.loadLocalProfile(fakeStorage, CAT).plans.anthropic.id, 'claude_pro');
 });
+
+test('11. Turn-cost axes (T3 Code & personal usage) are price-eligible across Plan $, % of week & Turns/wk', () => {
+  for (const key of ['t3CostPerTurn', 'myUsageCostPerTurn']) {
+    assert.equal(PM.isPriceEligibleAxis(key), true, `${key} must be price-eligible`);
+    const sw = PM.switchFromLegacyAxes({ x: 'planCost', y: key, targetPrice: 'plan' });
+    assert.equal(sw.x, 'intelligence');
+    assert.equal(sw.y, key);
+  }
+  const prof = PM.getExampleProfile(CAT, 'heavy', true);
+  const fable = {
+    id: 'fable-xhigh', family: 'claude-fable-5-2', effort: 'xhigh', creatorSlug: 'anthropic',
+    costPerTask: 14.83, t3CostPerTurn: 2.1259, myUsageCostPerTurn: 2.53,
+  };
+  const planRes = PM.priceTask(CAT, fable, prof, { price: 'plan', apiCost: fable.t3CostPerTurn });
+  assert.equal(planRes.omitted, false);
+  assert.ok(planRes.planCost > 0 && planRes.planCost < fable.t3CostPerTurn);
+  const pctRes = PM.priceTask(CAT, fable, prof, { price: 'pct', apiCost: fable.myUsageCostPerTurn });
+  assert.equal(pctRes.omitted, false);
+  assert.ok(pctRes.pctSelected > 0 && pctRes.tasksPerWeek > 0);
+  // Missing turn cost reports unavailable_cost cleanly
+  const miss = PM.priceTask(CAT, fable, prof, { price: 'plan', apiCost: undefined });
+  assert.equal(miss.omitted, true);
+  assert.equal(miss.reasonCode, 'unavailable_cost');
+
+  // Private Y axis strips unexplicit autoBasePts from public saved sets, while keeping explicitly entered autoPts
+  const scrubbedImplicit = PM.scrubSet({ x: 'costPerTask', y: 'myUsageCostPerTurn', autoPts: {}, autoBasePts: 0.08 });
+  assert.equal(scrubbedImplicit.autoBasePts, undefined);
+  const scrubbedExplicit = PM.scrubSet({ x: 'costPerTask', y: 'myUsageCostPerTurn', autoPts: { myUsageCostPerTurn: 0.25 }, autoBasePts: 0.25 });
+  assert.equal(scrubbedExplicit.autoBasePts, 0.25);
+});

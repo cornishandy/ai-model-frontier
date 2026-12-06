@@ -1150,3 +1150,118 @@ test('planPrices supplement recovers free-wrapped and assumed/median models usin
   assert.equal(catalog.allowances['chatgpt_pro_20x::gpt-6-1-terra'].lane, 2);
   assert.ok(catalog.allowances['chatgpt_pro_20x::gpt-6-1-terra'].allowanceWk > 1000);
 });
+
+test('19. parsePriorsT3TurnCosts & attachT3TurnCosts map efforts, plan-prices aliases, and carry forward on outage', async () => {
+  const { parsePriorsT3TurnCosts, attachT3TurnCosts } = await import('../scripts/priors-subscriptions.mjs');
+  const payload = {
+    snapshot: {
+      date: '2026-12-05',
+      benchmarks: [{ id: 't3-cost-per-turn', name: 'T3 Code cost per turn', lastUpdated: '2026-12-03', url: 'https://t3.codes' }],
+      variants: [
+        { id: 'gpt-6.2-astra@xhigh', modelId: 'gpt-6.2-astra', sourceModel: { url: 'https://artificialanalysis.ai/models/gpt-6-2-astra-xhigh', slug: 'gpt-6-2-astra-xhigh' } },
+        { id: 'claude-fable-5-2@xhigh', modelId: 'claude-fable-5-2' },
+        { id: 'gpt-6.1-terra@none', modelId: 'gpt-6.1-terra' },
+        { id: 'gemini-4@high', modelId: 'gemini-4' },
+        { id: 'fake-est@high', modelId: 'fake-est' },
+      ],
+      packed: {
+        benchmarks: ['t3-cost-per-turn'],
+        variants: ['gpt-6.2-astra@xhigh', 'claude-fable-5-2@xhigh', 'gpt-6.1-terra@none', 'gemini-4@high', 'fake-est@high'],
+        urls: ['https://t3.codes'],
+        b: [0, 0, 0, 0, 0],
+        v: [0, 1, 2, 3, 4],
+        u: [0, 0, 0, 0, 0],
+        value: [2.2713, 2.1259, 0.0812, 1.9657, 9.99],
+        columns: {
+          details: {
+            at: [0, 1, 1, 1, 1],
+            values: [
+              { users: 7196, turns: 248848 },
+              { users: 7935, turns: 532795 },
+              { users: 40, turns: 500 },
+              { users: 84, turns: 704 },
+              { users: 10, turns: 50, priorsEstimate: true },
+            ],
+          },
+          observedAt: { at: [0, 1, 1, 1, 1], values: ['2026-12-03', '2026-12-03', '2026-12-03', '2026-12-03', '2026-12-03'] },
+        },
+      },
+    },
+  };
+  const planPrices = { models: [{ id: 'gemini-4', aa: ['gemini-4-argon', 'gemini-4-argon-medium'] }] };
+  const parsed = parsePriorsT3TurnCosts(payload, { planPrices });
+  assert.ok(parsed);
+  assert.equal(parsed.date, '2026-12-03');
+  assert.equal(parsed.bySlugEffort['gpt-6-2-astra-xhigh::xhigh'].usd, 2.2713);
+  assert.equal(parsed.byFamilyEffort['gemini-4-argon::high'].usd, 1.9657);
+  assert.equal(parsed.byFamilyEffort['gpt-6-1-terra::non-reasoning'].usd, 0.0812);
+  assert.equal(parsed.byFamilyEffort['fake-est::high'], undefined);
+
+  const models = [
+    { slug: 'gpt-6-2-astra-xhigh', family: 'gpt-6-2-astra', effort: 'xhigh' },
+    { slug: 'claude-fable-5-2-xhigh', family: 'claude-fable-5-2', effort: 'xhigh' },
+    { slug: 'gpt-6-1-terra-non-reasoning', family: 'gpt-6-1-terra', effort: 'non-reasoning' },
+    { slug: 'gemini-4-argon', family: 'gemini-4-argon', effort: 'high' },
+  ];
+  const meta = attachT3TurnCosts(models, parsed, null);
+  assert.equal(meta.matched, 4);
+  assert.equal(meta.stale, false);
+  assert.equal(models[0].t3CostPerTurn, 2.2713);
+  assert.equal(models[0].t3CostUsers, 7196);
+  assert.equal(models[0].t3CostTurns, 248848);
+  assert.equal(models[2].t3CostPerTurn, 0.0812);
+  assert.equal(models[3].t3CostPerTurn, 1.9657);
+
+  // Carry-forward when Priors is unavailable
+  const nextModels = models.map(({ slug, family, effort }) => ({ slug, family, effort }));
+  const carried = attachT3TurnCosts(nextModels, null, { models, t3CostMeta: meta });
+  assert.equal(carried.matched, 4);
+  assert.equal(carried.stale, true);
+  assert.equal(nextModels[0].t3CostPerTurn, 2.2713);
+
+  // Effort agreement on unsuffixed AA URLs: a low-effort observation whose sourceModel.url points to the unsuffixed slug must NOT attach to max.
+  const unsuffixedPayload = {
+    snapshot: {
+      date: '2026-12-05',
+      benchmarks: [{ id: 't3-cost-per-turn', lastUpdated: '2026-12-04', url: 'https://t3.codes' }],
+      variants: [
+        { id: 'gpt-6.2-astra@low', modelId: 'gpt-6.2-astra', sourceModel: { url: 'https://artificialanalysis.ai/models/gpt-6-2-astra', slug: 'gpt-6-2-astra' } },
+      ],
+      packed: {
+        benchmarks: ['t3-cost-per-turn'],
+        variants: ['gpt-6.2-astra@low'],
+        urls: ['https://t3.codes'],
+        b: [0], v: [0], u: [0], value: [0.5424],
+        columns: { details: { at: [0], values: [{ users: 100, turns: 500 }] }, observedAt: { at: [0], values: ['2026-12-04'] } },
+      },
+    },
+  };
+  const unsuffixedParsed = parsePriorsT3TurnCosts(unsuffixedPayload);
+  const pair = [
+    { slug: 'gpt-6-2-astra', family: 'gpt-6-2-astra', effort: 'max' },
+    { slug: 'gpt-6-2-astra-low', family: 'gpt-6-2-astra', effort: 'low' },
+  ];
+  attachT3TurnCosts(pair, unsuffixedParsed, null);
+  assert.equal(pair[0].t3CostPerTurn, undefined, 'low observation must not attach to unsuffixed max model');
+  assert.equal(pair[1].t3CostPerTurn, 0.5424, 'low observation must attach to low model');
+
+  // Monotonic benchmark dates: an older Priors snapshot (2026-12-01) must NOT replace newer retained data (2026-12-03).
+  const olderPayload = structuredClone(payload);
+  olderPayload.snapshot.benchmarks[0].lastUpdated = '2026-12-01';
+  olderPayload.snapshot.packed.value[0] = 9.9999;
+  const olderParsed = parsePriorsT3TurnCosts(olderPayload, { planPrices });
+  const freshModels = models.map(({ slug, family, effort }) => ({ slug, family, effort }));
+  const retained = attachT3TurnCosts(freshModels, olderParsed, { models, t3CostMeta: meta });
+  assert.equal(retained.stale, true);
+  assert.equal(retained.date, '2026-12-03');
+  assert.equal(freshModels[0].t3CostPerTurn, 2.2713);
+
+  // Newer family/effort match (Dec 3) must beat an older direct slug match (Dec 1).
+  const mixedAge = [{ slug: 'demo-high', family: 'demo', effort: 'high' }];
+  attachT3TurnCosts(mixedAge, {
+    date: '2026-12-03',
+    bySlugEffort: { 'demo-high::high': { usd: 3, obsDay: '2026-12-01' } },
+    byFamilyEffort: { 'demo::high': { usd: 2, obsDay: '2026-12-03' } },
+  });
+  assert.equal(mixedAge[0].t3CostPerTurn, 2);
+});

@@ -1360,13 +1360,13 @@
     </div>
     <section class="tasks-panel" id="tasksPanel" hidden>
       <h4>
-        <span>Tasks / week comparison <span style="font-weight:400;color:var(--ink-2);font-size:12px" id="tasksSub"></span></span>
+        <span><span id="tasksHeading">Tasks / week comparison</span> <span style="font-weight:400;color:var(--ink-2);font-size:12px" id="tasksSub"></span></span>
         <button type="button" class="sub-btn" id="toggleTasksChartBtn" aria-pressed="true">Toggle weekly chart</button>
       </h4>
       <p class="tasks-empty" id="tasksEmpty" hidden></p>
       <div class="tasks-table-wrap" id="tasksTableWrap" tabindex="0" role="region" aria-label="Tasks per week comparison table">
         <table class="tasks-table" id="tasksTable">
-          <thead><tr><th class="col-model">Model</th><th class="col-plan">Plan &amp; pool</th><th class="col-src">Source</th><th class="col-usd num">Plan $</th><th class="col-pct num">% of week</th><th class="col-tasks num"><span class="d-only">Tasks / week (capacity)</span><span class="m-only">Tasks / wk</span></th></tr></thead>
+          <thead><tr><th class="col-model">Model</th><th class="col-plan">Plan &amp; pool</th><th class="col-src">Source</th><th class="col-usd num">Plan $</th><th class="col-pct num">% of week</th><th class="col-tasks num"><span class="d-only" id="tasksColD">Tasks / week (capacity)</span><span class="m-only" id="tasksColM">Tasks / wk</span></th></tr></thead>
           <tbody id="tasksTbody"></tbody>
         </table>
       </div>
@@ -1708,6 +1708,8 @@
     openness: { label: 'Openness Index', long: 'Artificial Analysis Openness Index', fmt: one, better: 'high' },
     // cost
     costPerTask: { label: 'Cost per task', long: 'Cost per Intelligence Index task (USD)', fmt: money, better: 'low', scale: 'linear' },
+    t3CostPerTurn: { label: 'Cost per turn (T3 Code)', long: 'Cost per T3 Code turn, all users (USD)', fmt: money, better: 'low', scale: 'linear' },
+    myUsageCostPerTurn: { label: 'Cost per turn (your T3 usage)', long: 'Cost per turn in your own T3 Code usage (USD)', fmt: money, better: 'low', scale: 'linear' },
     myCost: { label: 'Cost per task, your benchmarks', long: 'Cost per task on the benchmarks you picked (USD)', fmt: money, better: 'low', scale: 'linear' },
     costToRun: { label: 'Cost to run Intelligence Index', long: 'Cost to run the Intelligence Index (USD)', fmt: money, better: 'low', scale: 'log' },
     priceBlended: { label: 'Price (blended 3:1)', long: 'Price, USD per 1M tokens (3:1 input:output blend)', fmt: money, better: 'low', scale: 'log' },
@@ -1783,6 +1785,8 @@
     capEconomics: 'Artificial Analysis domain capability composite for economic modelling and analysis (0–100).',
     openness: 'How open a model is: availability (weights, licence) and transparency about training data and methods, scored out of 18 and rescaled to 0–100.',
     costPerTask: 'What one Intelligence Index task costs on average: each evaluation\'s cost per task (input, cached, reasoning and answer tokens at list prices), weighted like the index.',
+    t3CostPerTurn: 'API-equivalent cost of an average turn in real T3 Code coding sessions across users, by reasoning effort (fresh, cached, cache-write and output tokens at list prices), from Priors / T3 Code telemetry.',
+    myUsageCostPerTurn: 'API-equivalent cost of an average turn in your own T3 Code sessions, by model and reasoning effort. Decrypted locally in your browser from your private usage gist; never stored on the site.',
     tasksPerDollar: 'How many Intelligence Index tasks one dollar buys at list prices: the reciprocal of cost per task, so cheap models stand out at the top.',
     pointsPerDollar: 'Index points per dollar of task cost: a rough bang-for-the-buck figure (a 50-point model at $1 a task scores 50; the same score at $0.10 scores 500). Favours cheap models heavily.',
     planCost: 'The cost per task at API list prices, times what one plan\'s tokens really cost as a share of those prices (its fee ÷ the tokens it allows a month, measured by Real API Pricing at a standard mix of 97% cache reads, 2.5% fresh input and 0.5% output). Each lab uses the median of its plans with data unless you pick one under "Subscription math". The same share applies at every effort. Models with no plan data aren\'t drawn on this axis; the note above the chart names them.',
@@ -1822,7 +1826,7 @@
     'Agents & tool use': ['tau2', 'tauBanking', 'automationBench', 'enterpriseOps', 'apexAgents', 'itBench', 'analystAgent', 'cyberIndex', 'cweBench', 'deepsecBench', 'cybergym', 'decisionIndex'],
     'Work & documents': ['gdpval', 'briefcase', 'gdpPdf', 'lcr', 'mlcr', 'harvey', 'healthbench', 'healthbenchPro', 'capFinance', 'capStrategy', 'capLegal', 'capMedical', 'capEngineering', 'capEconomics', 'openness'],
     'Independent benchmarks': [], // filled from data/external.js
-    'Cost': ['costPerTask', 'planCost', 'myCost', 'tasksPerDollar', 'pointsPerDollar', 'planTasks', 'costToRun', 'priceBlended', 'priceInput', 'priceOutput'],
+    'Cost': ['costPerTask', 't3CostPerTurn', 'myUsageCostPerTurn', 'planCost', 'myCost', 'tasksPerDollar', 'pointsPerDollar', 'planTasks', 'costToRun', 'priceBlended', 'priceInput', 'priceOutput'],
     'Tokens & speed': ['tokensPerTask', 'outputTokens', 'outputSpeed', 'ttft', 'e2eMean', 'timePerTask', 'parameters'],
   };
   // Independent benchmarks (data/external.js): each source becomes a metric, plus a cost metric where the source reports one.
@@ -1844,6 +1848,53 @@
   // Independent benchmarks carry their source's own date.
   const addedSlug = (c) => c.type === 'modelAdded' ? c.url?.match(/^\/models\/([^/?#]+)/)?.[1] : null;
   const UPDATED = new Map(); // metric key -> { date, m (newest model with a value), added }
+  let usageTurnCostsPayload = null;
+  const usageIsoDay = (v) => {
+    const ms = typeof v === 'number' ? v : typeof v === 'string' ? Date.parse(v) : NaN;
+    if (!Number.isFinite(ms)) return '';
+    const d = new Date(ms);
+    return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
+  };
+  function applyUsageTurnCosts(payload = usageTurnCostsPayload) {
+    usageTurnCostsPayload = payload || null;
+    for (const m of ALL) {
+      delete m.myUsageCostPerTurn;
+      delete m.myUsageTurns;
+      delete m.myUsageMedianTurn;
+      delete m.myUsageRange;
+    }
+    const list = Array.isArray(usageTurnCostsPayload?.turnCosts) ? usageTurnCostsPayload.turnCosts : null;
+    if (!list?.length) return;
+    const byFamEff = new Map();
+    const famList = new Map();
+    for (const m of ALL) {
+      byFamEff.set(`${m.family}::${m.effort}`, m);
+      if (!famList.has(m.family)) famList.set(m.family, []);
+      famList.get(m.family).push(m);
+    }
+    for (const tc of list) {
+      if (!tc || typeof tc.aa !== 'string' || typeof tc.effort !== 'string') continue;
+      if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(tc.aa)) continue;
+      if (!Number.isSafeInteger(tc.turns) || tc.turns <= 0) continue;
+      if (typeof tc.costUsd !== 'number' || !Number.isFinite(tc.costUsd) || !(tc.costUsd > 0)) continue;
+      if (typeof tc.medianUsd !== 'number' || !Number.isFinite(tc.medianUsd) || !(tc.medianUsd > 0)) continue;
+      const k = Math.floor(tc.turns / 2) + 1;
+      const medOk = tc.turns === 1 ? Math.abs(tc.medianUsd - tc.costUsd) <= 2e-9 + tc.costUsd * 1e-9
+        : tc.turns === 2 ? Math.abs(tc.medianUsd - tc.costUsd / 2) <= 2e-9 + tc.costUsd * 1e-9
+        : tc.medianUsd * k <= tc.costUsd + k * 2e-9 + tc.costUsd * 1e-9;
+      if (!medOk) continue;
+      let target = byFamEff.get(`${tc.aa}::${tc.effort}`) || null;
+      if (!target && tc.effort === 'default') {
+        const ms = famList.get(tc.aa);
+        if (ms?.length === 1) target = ms[0];
+      }
+      if (!target) continue;
+      target.myUsageCostPerTurn = tc.costUsd / tc.turns;
+      target.myUsageTurns = tc.turns;
+      target.myUsageMedianTurn = tc.medianUsd;
+      if (typeof tc.first === 'string' && typeof tc.last === 'string') target.myUsageRange = [tc.first, tc.last];
+    }
+  }
   function datesOf() {
     UPDATED.clear();
     const added = new Map((DATA.changelog || []).map((c) => [addedSlug(c), c.date]).filter(([s, d]) => s && d));
@@ -1854,6 +1905,8 @@
     }).filter((x) => x.date);
     for (const [k, M] of Object.entries(METRICS)) {
       if (M.ext) { if (M.ext.updated) UPDATED.set(k, { date: M.ext.updated.slice(0, 10) }); continue; }
+      if (k === 't3CostPerTurn') { if (DATA.t3CostMeta?.date) UPDATED.set(k, { date: DATA.t3CostMeta.date.slice(0, 10) }); continue; }
+      if (k === 'myUsageCostPerTurn') { const d = usageIsoDay(usageTurnCostsPayload?.generatedAt); if (d) UPDATED.set(k, { date: d }); continue; }
       let best = null;
       for (const x of dated) if (x.m[k] != null && (!best || x.date > best.date)) best = x;
       if (best) UPDATED.set(k, best);
@@ -2454,6 +2507,7 @@
     gradeRows = FrontierScoring.gradeCatalog(d, { sources: EXT });
     gradeByKey = new Map(gradeRows.map(card => [card.k, card]));
     deriveMix = FrontierScoring.createMixDeriver(ALL, norm, fillGap);
+    applyUsageTurnCosts();
     datesOf(); frontierOf();
     if (BASIS === 'aa') derive();
     else applyBasis();
@@ -3665,8 +3719,9 @@
   }
 
   // ---------- saved sets ----------
+  const safeAutoBasePts = () => S.y === 'myUsageCostPerTurn' && !Object.hasOwn(S.autoPts, 'myUsageCostPerTurn') ? DEFAULT_STATE.autoBasePts : S.autoBasePts;
   function snapshot() {
-    return { selected: [...S.selected], efforts: [...S.efforts], pinned: [...S.pinned], x: S.x, y: S.y, price: S.price, xScale: S.xScale, yScale: S.yScale, pareto: S.pareto, frontStyle: S.frontStyle, fullFrontier: S.fullFrontier, guides: S.guides, labels: S.labels, ladderAt: S.ladderAt, colorBy: S.colorBy, idColor: S.idColor, dual: S.dual, connect: S.connect, markEffort: S.markEffort, markStyle: S.markStyle, grid: S.grid, axisText: S.axisText, glow: S.glow, hideOlder: S.hideOlder, zone: S.zone, zoneStyle: S.zoneStyle, shape: S.shape, focus: S.focus, basis: S.basis, basisFill: S.basisFill, customWeights: knownMixWeights(S.customWeights), customCover: S.customCover, rowLayout: S.rowLayout, rowMetric: S.rowMetric, rowScale: S.rowScale, lineStyle: S.lineStyle, valueLabels: S.valueLabels, valueFront: S.valueFront, shortEffort: S.shortEffort, shortEffortTouched: S.shortEffortTouched, extWithFamily: S.extWithFamily, xRel: S.xRel, yRel: S.yRel, ramp: S.ramp, guideAxes: S.guideAxes, guideBox: S.guideBox, guideBoxColor: S.guideBoxColor, zoneColor: S.zoneColor, nameAt: S.nameAt, tallRatio: S.tallRatio, valueAsX: S.valueAsX, valueAsY: S.valueAsY, valueVsX: S.valueVsX, valueVsY: S.valueVsY, smallCaps: S.smallCaps, smallCapsOff: S.smallCapsOff, smallCapsAuto: S.smallCapsAuto, subPlans: S.subPlans, autoPts: S.autoPts, autoBest: S.autoBest, autoBestPct: S.autoBestPct, autoBase: S.autoBase, autoBasePts: S.autoBasePts };
+    return { selected: [...S.selected], efforts: [...S.efforts], pinned: [...S.pinned], x: S.x, y: S.y, price: S.price, xScale: S.xScale, yScale: S.yScale, pareto: S.pareto, frontStyle: S.frontStyle, fullFrontier: S.fullFrontier, guides: S.guides, labels: S.labels, ladderAt: S.ladderAt, colorBy: S.colorBy, idColor: S.idColor, dual: S.dual, connect: S.connect, markEffort: S.markEffort, markStyle: S.markStyle, grid: S.grid, axisText: S.axisText, glow: S.glow, hideOlder: S.hideOlder, zone: S.zone, zoneStyle: S.zoneStyle, shape: S.shape, focus: S.focus, basis: S.basis, basisFill: S.basisFill, customWeights: knownMixWeights(S.customWeights), customCover: S.customCover, rowLayout: S.rowLayout, rowMetric: S.rowMetric, rowScale: S.rowScale, lineStyle: S.lineStyle, valueLabels: S.valueLabels, valueFront: S.valueFront, shortEffort: S.shortEffort, shortEffortTouched: S.shortEffortTouched, extWithFamily: S.extWithFamily, xRel: S.xRel, yRel: S.yRel, ramp: S.ramp, guideAxes: S.guideAxes, guideBox: S.guideBox, guideBoxColor: S.guideBoxColor, zoneColor: S.zoneColor, nameAt: S.nameAt, tallRatio: S.tallRatio, valueAsX: S.valueAsX, valueAsY: S.valueAsY, valueVsX: S.valueVsX, valueVsY: S.valueVsY, smallCaps: S.smallCaps, smallCapsOff: S.smallCapsOff, smallCapsAuto: S.smallCapsAuto, subPlans: S.subPlans, autoPts: S.autoPts, autoBest: S.autoBest, autoBestPct: S.autoBestPct, autoBase: S.autoBase, autoBasePts: safeAutoBasePts() };
   }
   function applySet(snap, isBuiltin = false) {
     if (snap.selected) S.selected = new Set(snap.selected.filter((id) => BY_ID.has(id)));
@@ -3680,6 +3735,7 @@
     fixMixState(); fixAxes(); fixMarks();
     mixUndo = null; mixDrag = null; zeroWeights.clear();
     SUB_PLANS = S.subPlans; applyBasis(); syncControls(); $('subPlansWrap').querySelectorAll('select').forEach((sel) => { sel.value = S.subPlans[sel.dataset.lab] || 'median'; });
+    maybeLoadUsageForAxis();
     updateMixUrl(); save(); renderList(); render(); renderMix(); renderUsage();
   }
   let dirty = false;
@@ -3881,7 +3937,7 @@
     // Otherwise the list is the starting grade plus ticks, minus unticks, and Active only hides retired ones
     // unless that one was ticked. The charted metric stays either way, and "Show them" lists the rest until the menu closes.
     let hidden = 0;
-    const hasCurrentValues = (k) => ALL.some((m) => !m.deprecated && Number.isFinite(m[k]));
+    const hasCurrentValues = (k) => k === 'myUsageCostPerTurn' || ALL.some((m) => !m.deprecated && Number.isFinite(m[k]));
     const shown = (k) => hasCurrentValues(k) && (menuEditing ? isBench(k) : q || k === cur || pickerLists(k) || (menuPeek && isBench(k)) || (hidden++, false));
     // "Newest first": most recently updated first within each section (sort is stable, so ties keep the usual order)
     const order = (items) => S.menuSort === 'date' ? items.sort((a, b) => (UPDATED.get(b.k)?.date || '').localeCompare(UPDATED.get(a.k)?.date || '')) : items;
@@ -3890,7 +3946,9 @@
       const half = ALL.filter((m) => !m.deprecated).length / 2;
       const groups = (menuKind === 'x' ? X_GROUPS : Y_GROUPS).map((g) => {
         const items = order(GROUPS[g].filter((k) => !iiKeys.has(k) && match(k) && shown(k)).map((k) => {
-          const n = liveCount(k); return { k, meta: n < half ? `${n} models` : '' };
+          const n = liveCount(k);
+          const meta = k === 'myUsageCostPerTurn' && !n ? (usageCred ? (usageBusy ? 'loading…' : 'private') : 'unlock below') : (n < half ? `${n} models` : '');
+          return { k, meta };
         }));
         // in Choose mode the section head ticks or unticks every benchmark it shows (all of them, or just the search matches)
         const keys = items.map((i) => i.k), on = keys.filter(pickerLists).length;
@@ -4012,6 +4070,7 @@
     closeMenu();
     S[axis] = k; S[axis + 'Scale'] = METRICS[k].scale || 'linear';
     subLegacyNotice = null;
+    maybeLoadUsageForAxis();
     markDirty(); syncControls(); save(); if (axis === 'x') renderList(); render();
   }
   // In Choose mode a click or Enter on a row ticks or unticks it instead of charting it
@@ -4022,8 +4081,11 @@
   function showMetricTip(item) {
     const k = item.dataset.k, M = METRICS[k], top = isBench(k) ? topModels(k) : [];
     const card = reportCard(k);
+    const countText = k === 'myUsageCostPerTurn' && !liveCount(k)
+      ? (usageCred ? (usageBusy ? 'Loading your private usage…' : 'Private usage (loads on select)') : 'Unlock “Your usage” below to plot')
+      : `${liveCount(k)} current models`;
     mtip.innerHTML = `<h4>${esc(M.long)}${card ? `<span class="grade g${card.letter}">${card.letter}</span>` : ''}</h4>${descOf(k) ? `<p>${esc(descOf(k))}</p>` : ''}` +
-      `<div class="note">${liveCount(k)} current models · ${M.better === 'low' ? 'lower' : 'higher'} is better${M.ext ? ` · by ${esc(M.ext.by)}` : card ? ` · by ${esc(card.maker)}` : ''}</div>` +
+      `<div class="note">${esc(countText)} · ${M.better === 'low' ? 'lower' : 'higher'} is better${M.ext ? ` · by ${esc(M.ext.by)}` : card ? ` · by ${esc(card.maker)}` : ''}</div>` +
       (card ? `<p class="verdict"><b>Grading v2 · ${gradeText(card)}</b> · ${esc(card.reason)}</p>` : '') +
       (UPDATED.has(k) ? `<div class="note">${esc(updatedNote(k))}</div>` : '') +
       (activeNote(k) ? `<div class="note">${esc(activeNote(k))}</div>` : '') +
@@ -4315,9 +4377,13 @@
     const vals = pool.map((m) => valOf(m, k)), best = vals.length ? (low ? Math.min(...vals) : Math.max(...vals)) : NaN;
     const base = yBase || { value: best, label: 'the best' };
     out.baseLabel = base.label;
-    // "within N": this Y metric's own number, else 5% of the baseline to one significant figure (3 on a 0–100 index)
+    // "within N": this Y metric's own number, else 5% of the baseline to one significant figure (3 on a 0–100 index).
+    // Keep computed fallbacks in memory only so private-usage thresholds never enter S, saved sets, or the sync gist.
+    const isPrivateAxis = S.x === 'myUsageCostPerTurn' || S.y === 'myUsageCostPerTurn';
     const fallbackPts = Number.isFinite(base.value) && base.value !== 0 ? +(Math.abs(base.value) * 0.05 * (T.frac ? 100 : 1)).toPrecision(1) : DEFAULT_STATE.autoBasePts;
-    S.autoBasePts = S.autoPts[k] ?? fallbackPts;
+    const basePts = Object.hasOwn(S.autoPts, k) ? S.autoPts[k] : fallbackPts;
+    out.basePts = basePts;
+    if (!isPrivateAxis) S.autoBasePts = basePts;
     if ((!S.autoBest && !S.autoBase) || !pool.length) return out;
     // (the status line below always says how many are ticked and added while a rule is on)
     const keep = new Set(), why = [];
@@ -4336,23 +4402,25 @@
       : refKey === 'model' ? `points rule paused: Y's 1.0 model isn't shown` : !chosen.length ? `points rule paused: Y's 1.0 is worked out on the models you select, and none are selected`
       : `points rule paused: Y's 1.0 can't be worked out from the selected models`);
     if (S.autoBase && !needsTicks && Number.isFinite(base.value)) {
-      const d = S.autoBasePts / (T.frac ? 100 : 1);
+      const d = basePts / (T.frac ? 100 : 1);
       for (const m of pool) if (Math.abs(valOf(m, k) - base.value) <= d + 1e-9) keep.add(m);
       const atBest = base.value === best, range = atBest ? `${low ? 'at most' : 'at least'} ${T.fmt(low ? base.value + d : base.value - d)}` : `${T.fmt(base.value - d)} to ${T.fmt(base.value + d)}`;
-      why.push(`within ${S.autoBasePts} ${out.unitWord} of ${base.label} (${T.fmt(base.value)}, so ${range})`);
+      why.push(`within ${basePts} ${out.unitWord} of ${base.label} (${T.fmt(base.value)}, so ${range})`);
     }
     const sel = new Set(chosen.map((m) => m.id));
     out.extra = [...keep].filter((m) => !sel.has(m.id));
     out.ids = new Set(out.extra.map((m) => m.id));
-    // after a data update, say which model-efforts joined and which left under the same rules
-    const sig = [k, S.autoBest && S.autoBestPct, S.autoBase && S.autoBasePts, S.yRel, [...S.efforts].sort().join('.')].join('|'), when = DATA?.scrapedAt || ''; // the data on show (Update data replaces DATA), not the copy loaded with the page
-    const memo = load(AUTO_MEMO_KEY, null), labelOf = (id) => BY_ID.get(id)?.label || id;
+    // after a data update, say which model-efforts joined and which left under the same rules (public axes only)
     let moved = '';
-    if (memo?.sig === sig && memo.when !== when) {
-      const before = new Set(memo.ids), joined = out.extra.filter((m) => !before.has(m.id)).map((m) => m.label), left = memo.ids.filter((id) => !out.ids.has(id)).map(labelOf);
-      if (joined.length || left.length) { moved = [...joined.map((n) => '+ ' + n), ...left.map((n) => '− ' + n)].join(', '); if (!exportCtx?.active) try { localStorage.setItem(AUTO_MEMO_KEY, JSON.stringify({ sig, when, ids: [...out.ids], moved, movedWhen: when })); } catch {} }
-    } else if (memo?.sig === sig && memo.moved && memo.movedWhen === when) moved = memo.moved;
-    if (memo?.sig !== sig || memo.when !== when) { if (!exportCtx?.active) try { if (!moved) localStorage.setItem(AUTO_MEMO_KEY, JSON.stringify({ sig, when, ids: [...out.ids] })); } catch {} }
+    if (!isPrivateAxis) {
+      const sig = [k, S.autoBest && S.autoBestPct, S.autoBase && basePts, S.yRel, [...S.efforts].sort().join('.')].join('|'), when = DATA?.scrapedAt || ''; // the data on show (Update data replaces DATA), not the copy loaded with the page
+      const memo = load(AUTO_MEMO_KEY, null), labelOf = (id) => BY_ID.get(id)?.label || id;
+      if (memo?.sig === sig && memo.when !== when) {
+        const before = new Set(memo.ids), joined = out.extra.filter((m) => !before.has(m.id)).map((m) => m.label), left = memo.ids.filter((id) => !out.ids.has(id)).map(labelOf);
+        if (joined.length || left.length) { moved = [...joined.map((n) => '+ ' + n), ...left.map((n) => '− ' + n)].join(', '); if (!exportCtx?.active) try { localStorage.setItem(AUTO_MEMO_KEY, JSON.stringify({ sig, when, ids: [...out.ids], moved, movedWhen: when })); } catch {} }
+      } else if (memo?.sig === sig && memo.moved && memo.movedWhen === when) moved = memo.moved;
+      if (memo?.sig !== sig || memo.when !== when) { if (!exportCtx?.active) try { if (!moved) localStorage.setItem(AUTO_MEMO_KEY, JSON.stringify({ sig, when, ids: [...out.ids] })); } catch {} }
+    }
     out.moved = moved;
     const rel = refKeyOf(S.xRel) !== 'off' || refKeyOf(S.yRel) !== 'off';
     const n = out.extra.length, names = n && n <= 4 ? out.extra.map((m) => `<button type="button" class="linkish" data-tick="${esc(m.id)}" title="Select ${esc(m.label)} in the list">${esc(m.label)}</button>`).join(', ') : `${n} model-effort${n === 1 ? '' : 's'}`;
@@ -4374,6 +4442,7 @@
     legacyExportAxisTasks: 'Tasks a month (legacy API-fee math, higher is better)',
   };
   const legacyAxisActive = () => S.x === 'planCost' || S.x === 'planTasks' || S.y === 'planCost' || S.y === 'planTasks';
+  const isTurnCostMetric = (k) => k === 't3CostPerTurn' || k === 'myUsageCostPerTurn';
   const subAxisKey = (k) => !!PM && PM.isPriceEligibleAxis(k);
   const subLensActive = () => !!PM && !legacyAxisActive() && (S.price === 'plan' || S.price === 'pct') && (subAxisKey(S.x) || subAxisKey(S.y));
   const subNowOpt = () => subClockOverride ? { now: subClockOverride } : {};
@@ -4389,19 +4458,31 @@
   function effectiveMetric(k, active = subLensActive(), mode = S.price) {
     if (!active || !subAxisKey(k)) return METRICS[k];
     if (mode === 'plan') {
+      const label = k === 't3CostPerTurn' ? 'Plan $ per turn (T3 Code)'
+        : k === 'myUsageCostPerTurn' ? 'Plan $ per turn (your T3 usage)'
+        : k === 'myCost' ? 'Plan $ per task, your benchmarks' : 'Plan $ per task';
+      const long = k === 't3CostPerTurn' ? 'Plan $ per T3 Code turn, all users (share of monthly plan fee)'
+        : k === 'myUsageCostPerTurn' ? 'Plan $ per turn in your own T3 Code usage (share of monthly plan fee)'
+        : k === 'myCost' ? 'Plan $ per task on your benchmarks (share of monthly plan fee)' : 'Plan $ per task (share of monthly plan fee)';
       return {
         ...METRICS[k],
-        label: k === 'myCost' ? 'Plan $ per task, your benchmarks' : 'Plan $ per task',
-        long: k === 'myCost' ? 'Plan $ per task on your benchmarks (share of monthly plan fee)' : 'Plan $ per task (share of monthly plan fee)',
+        label,
+        long,
         fmt: (v) => PM.fmtPlanUsd(v),
         better: 'low',
         scale: 'linear',
       };
     }
+    const label = k === 't3CostPerTurn' ? '% of week per turn (T3 Code)'
+      : k === 'myUsageCostPerTurn' ? '% of week per turn (your T3 usage)'
+      : k === 'myCost' ? '% of week per task, your benchmarks' : '% of week per task';
+    const long = k === 't3CostPerTurn' ? '% of weekly plan allowance per T3 Code turn, all users'
+      : k === 'myUsageCostPerTurn' ? '% of weekly plan allowance per turn in your own T3 Code usage'
+      : k === 'myCost' ? '% of weekly plan allowance per task on your benchmarks' : '% of weekly plan allowance per task';
     return {
       ...METRICS[k],
-      label: k === 'myCost' ? '% of week per task, your benchmarks' : '% of week per task',
-      long: k === 'myCost' ? '% of weekly plan allowance per task on your benchmarks' : '% of weekly plan allowance per task',
+      label,
+      long,
       fmt: (v) => PM.fmtPct(v),
       better: 'low',
       scale: 'linear',
@@ -4409,18 +4490,16 @@
   }
   function effectiveDescOf(k, active = subLensActive(), mode = S.price) {
     if (active && subAxisKey(k)) {
+      const unitDesc = k === 't3CostPerTurn' ? 'a T3 Code turn (all users, Priors telemetry)'
+        : k === 'myUsageCostPerTurn' ? 'a turn in your own T3 Code usage (decrypted locally from your private gist)'
+        : k === 'myCost' ? 'a task on your selected benchmarks' : 'an Intelligence Index task';
       if (mode === 'plan') {
         if (PLAN_CAT.refresh) {
-          const task = k === 'myCost' ? 'a task on your selected benchmarks' : 'an Intelligence Index task';
-          return 'Estimated subscription dollars for ' + task + ', using your monthly fee and selected utilization. Hover over a point for its price evidence.';
+          return 'Estimated subscription dollars for ' + unitDesc + ', using your monthly fee and selected utilization. Hover over a point for its price evidence.';
         }
-        return k === 'myCost'
-          ? 'Estimated share of your monthly subscription fee per task on the benchmarks you picked, allocated across four weeks per month at your selected utilization.'
-          : 'Estimated share of your monthly subscription fee per Intelligence Index task, allocated across four weeks per month at your selected utilization.';
+        return 'Estimated share of your monthly subscription fee for ' + unitDesc + ', allocated across four weeks per month at your selected utilization.';
       }
-      return k === 'myCost'
-        ? 'Estimated percentage of your plan\'s weekly allowance consumed by one task on the benchmarks you picked.'
-        : 'Estimated percentage of your plan\'s weekly allowance consumed by one Intelligence Index task.';
+      return 'Estimated percentage of your plan\'s weekly allowance consumed by ' + unitDesc + '.';
     }
     return descOf(k);
   }
@@ -4651,11 +4730,19 @@
   function renderTasksPanel(chosenModels) {
     const panel = $('tasksPanel');
     if (!panel || !PM) return;
+    const costKey = subAxisKey(S.x) ? S.x : subAxisKey(S.y) ? S.y : 'costPerTask';
+    const turnMode = isTurnCostMetric(costKey);
+    const unitCap = turnMode ? 'Turns' : 'Tasks';
+    const setTxt = (id, v) => { const el = $(id); if (el && el.textContent !== v) el.textContent = v; };
+    setTxt('tasksBtn', `${unitCap} / week`);
     $('tasksBtn').setAttribute('aria-expanded', String(subTasksOpen));
     panel.hidden = !subTasksOpen;
     if (!subTasksOpen) return;
+    setTxt('tasksHeading', `${unitCap} / week comparison`);
+    setTxt('tasksColD', `${unitCap} / week (capacity)`);
+    setTxt('tasksColM', `${unitCap} / wk`);
+    $('tasksTableWrap')?.setAttribute('aria-label', `${unitCap} per week comparison table`);
     const legacy = legacyAxisActive();
-    const costKey = subAxisKey(S.x) ? S.x : subAxisKey(S.y) ? S.y : 'costPerTask';
     const evalRes = legacy ? { plotted: [] } : evalSubItems(chosenModels, subProfile, 'tasks_week', costKey, S.y === costKey ? 'intelligence' : S.y);
     const rows = evalRes.plotted.slice().sort((a, b) => (b.price.tasksPerWeek || 0) - (a.price.tasksPerWeek || 0));
     const emptyEl = $('tasksEmpty'), wrapEl = $('tasksTableWrap'), chartEl = $('tasksChartWrap');
@@ -4663,8 +4750,10 @@
     if (legacy || !rows.length) {
       emptyEl.hidden = false;
       emptyEl.textContent = legacy
-        ? 'Switch to Plan $ or % of week above to compare subscription Tasks / week for your selected models.'
-        : 'No selected models have subscription allowance data for your current plan picks. Choose a plan in Your plans or select covered models.';
+        ? `Switch to Plan $ or % of week above to compare subscription ${unitCap} / week for your selected models.`
+        : costKey === 'myUsageCostPerTurn' && !usageCred
+          ? 'Unlock “Your usage (T3 Code)” below to compare Turns / week using your own per-effort turn costs.'
+          : 'No selected models have subscription allowance data for your current plan picks. Choose a plan in Your plans or select covered models.';
       wrapEl.hidden = true;
       chartEl.innerHTML = '';
       $('tasksSub').textContent = '';
@@ -4675,7 +4764,7 @@
     const hasSubCap = rows.some((d) => d.price.hasSubCap);
     $('tasksSub').textContent = hasSubCap
       ? '· Fable plan capacity (50% cap) is identical on Shared limit & Fable-only'
-      : '· Plan capacity based on weekly allowance ÷ task API cost';
+      : `· Plan capacity based on weekly allowance ÷ ${turnMode ? 'turn' : 'task'} API cost`;
     $('tasksTbody').innerHTML = rows.map((d) => {
       const pr = d.price, isEst = pr.lane === 2;
       const capTagD = pr.hasSubCap ? ' <span class="d-only" style="color:var(--ink-2);font-size:11px">(50% cap)</span>' : '';
@@ -4716,6 +4805,12 @@
       btn.setAttribute('aria-pressed', String(!leg && btn.dataset.price === S.price));
     });
     $('plansSummary').textContent = subProfileSummary(subProfile);
+    const activeCostKey = subAxisKey(S.x) ? S.x : subAxisKey(S.y) ? S.y : 'costPerTask';
+    const turnUnit = isTurnCostMetric(activeCostKey);
+    const tbTxt = turnUnit ? 'Turns / week' : 'Tasks / week';
+    const popTxt = turnUnit ? 'Compare Turns / week' : 'Compare Tasks / week';
+    if ($('tasksBtn') && $('tasksBtn').textContent !== tbTxt) $('tasksBtn').textContent = tbTxt;
+    if ($('openTasksFromPop') && $('openTasksFromPop').textContent !== popTxt) $('openTasksFromPop').textContent = popTxt;
     if (subPopOpen) { renderSubPopover(); positionPlansPop(); }
   }
 
@@ -4763,8 +4858,9 @@
       $('chartDesc').innerHTML = [S.y, S.x].filter((k, i) => effectiveDescOf(k, subActive, S.price) && !(usesYourIndex() && k === 'myIndex') && (i === 0 || S.x !== S.y))
         .map((k) => {
           const c = reportCard(k), mk = effectiveMetric(k, subActive, S.price);
+          const srcTag = k === 't3CostPerTurn' ? 'T3 Code data' : k === 'myUsageCostPerTurn' ? 'your usage' : 'AA data';
           const updTag = (subActive && subAxisKey(k) && PLAN_CAT?.catalogDate)
-            ? ` <span class="upd" title="${esc([updatedNote(k), `Subscription catalog ${PLAN_CAT.catalogDate}`].filter(Boolean).join('. '))}">(AA data ${esc(updatedDay(k))} · plans ${esc(fmtDay(PLAN_CAT.catalogDate))})</span>`
+            ? ` <span class="upd" title="${esc([updatedNote(k), `Subscription catalog ${PLAN_CAT.catalogDate}`].filter(Boolean).join('. '))}">(${srcTag}${updatedDay(k) ? ` ${esc(updatedDay(k))}` : ''} · plans ${esc(fmtDay(PLAN_CAT.catalogDate))})</span>`
             : UPDATED.has(k) ? ` <span class="upd" title="${esc([updatedNote(k), activeNote(k)].filter(Boolean).join('. '))}">(updated ${esc(updatedDay(k))}${isActive(k) ? '' : ' · inactive'})</span>` : '';
           return `<b>${esc(mk.label)}</b>${updTag}: ${esc(effectiveDescOf(k, subActive, S.price))}${c ? ` <span class="upd" title="${esc(c.reason)}">Grading v2 <b>${gradeText(c)}</b></span>` : ''}`;
         }).join('<br>');
@@ -4805,7 +4901,7 @@
     chosen.push(...auto.extra);
     if (!isExport) {
       $('autoBaseRef').textContent = auto.baseLabel; $('autoBaseUnit').textContent = auto.unitWord;
-      if (document.activeElement !== $('autoBasePts')) $('autoBasePts').value = S.autoBasePts;
+      if (document.activeElement !== $('autoBasePts')) $('autoBasePts').value = auto.basePts;
     }
     const missing = [], subOmitted = [];
     let points = [];
@@ -4813,7 +4909,8 @@
       const pr = getSubPrice(m);
       if (subActive && pr?.omitted) {
         const otherOk = subX ? scaleOk(S.yScale, m[S.y]) : scaleOk(S.xScale, m[S.x]);
-        if (otherOk && (pr.reasonCode !== 'unavailable_cost' || (BASIS !== 'aa' && m.costPerTask > 0))) {
+        const costAxisKey = subX ? S.x : S.y;
+        if (otherOk && (pr.reasonCode !== 'unavailable_cost' || (BASIS !== 'aa' && costAxisKey === 'myCost' && m.costPerTask > 0))) {
           subOmitted.push({ id: m.id, m, name: m.familyName, short: subShortName(m, true), effort: m.effort, price: pr });
         } else {
           missing.push(m);
@@ -5028,6 +5125,11 @@
     const hiddenByEffort = [...S.selected].filter((id) => !shownIds.has(id)).length;
     if (!isExport) {
       let note = [];
+      if (S.x === 'myUsageCostPerTurn' || S.y === 'myUsageCostPerTurn') {
+        if (!usageCred) note.push('Unlock “Your usage (T3 Code)” below to plot your own per-effort turn costs (decrypted locally in your browser from your private gist).');
+        else if (usageBusy) note.push('Loading your private T3 Code usage…');
+        else if (U && !Array.isArray(U.d?.turnCosts)) note.push('Your usage gist has no per-effort turn costs yet — run node usage/collect.mjs --publish on your Mac.');
+      }
       const planNamed = (m) => [S.x, S.y].includes('planCost') && m.planInfo?.startsWith('No plan data') && m[S.x === 'planCost' ? S.y : S.x] != null;
       const missNote = missing.filter((m) => !planNamed(m));
       if (missNote.length) {
@@ -5047,7 +5149,9 @@
       $('chartNote').textContent = note.join(' · ');
       const olderShown = S.connect && points.some((p) => FAMILY.get(p.m.family)?.older);
       $('chartFoot').innerHTML = `Each dot is one reasoning effort level, low to max${S.markStyle !== 'none' ? `; the ${S.markStyle} marks ${EFFORT_LABEL[S.markEffort]}` : ''}. A lone dot has one setting only.${olderShown ? ` ${LOOK_WORD[lineLook(true)]} lines are older versions.` : ''} ${matchMedia('(hover: none)').matches ? 'Tap a dot for its values; tap again to pin it, then tap another to compare the two.' : 'Hover a dot for its values; click to pin it, then hover another to compare the two. Right-click a dot or a model in the list for more.'}${ladder ? ` ${matchMedia('(hover: none)').matches ? 'Tap' : 'Click'} names in the ladder to highlight those models.` : ''}${ladder && S.ladderAt !== 'top' ? ` Ladder names join each model's ${EFFORT_LABEL[S.ladderAt]} dot. A hollow dot is that effort where your effort filter hides it; a value marked with another effort means the model has no ${EFFORT_LABEL[S.ladderAt]} result.` : ''}<br>Data: <a href="https://artificialanalysis.ai" target="_blank" rel="noopener">Artificial Analysis</a>, ${esc(new Date(DATA.scrapedAt).toISOString().slice(0, 10))}` +
-        [...new Set([X.ext, Y.ext].filter(Boolean))].map((e) => ` · ${esc(e.label)}: <a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.by)}</a>, ${esc((e.updated || e.fetchedAt || '').slice(0, 10))}${e.stale ? ' (couldn\'t refresh; last good copy)' : ''}. Matched to Artificial Analysis models by name; where the source doesn't say which effort it ran, it's shown on the model's default one.`).join('');
+        [...new Set([X.ext, Y.ext].filter(Boolean))].map((e) => ` · ${esc(e.label)}: <a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.by)}</a>, ${esc((e.updated || e.fetchedAt || '').slice(0, 10))}${e.stale ? ' (couldn\'t refresh; last good copy)' : ''}. Matched to Artificial Analysis models by name; where the source doesn't say which effort it ran, it's shown on the model's default one.`).join('') +
+        ([S.x, S.y].includes('t3CostPerTurn') ? ` · T3 Code cost per turn: <a href="${esc(DATA.t3CostMeta?.sourceUrl || 'https://mypriors.com')}" target="_blank" rel="noopener">Priors</a> / T3 Code telemetry${DATA.t3CostMeta?.date ? `, ${esc(DATA.t3CostMeta.date)}` : ''}${DATA.t3CostMeta?.stale ? ' (carried forward)' : ''}.` : '') +
+        ([S.x, S.y].includes('myUsageCostPerTurn') && U ? ` · Your T3 Code turn costs: decrypted locally from your private usage gist${usageIsoDay(U.d.generatedAt) ? ` (${esc(usageIsoDay(U.d.generatedAt))})` : ''}.` : '');
 
       const noticeMsg = subLegacyNotice || (subActive && S.price === 'pct' && subEval && !subEval.comparable ? subEval.suppressReason : null);
       $('priceNotice').hidden = !noticeMsg;
@@ -6352,7 +6456,7 @@
   });
 
   // ---------- by effort level ----------
-  const ROW_METRICS = [['myIndex', 'Your index'], ['costPerTask', 'Cost / task ↓'], ['costToRun', 'Total cost'], ['tokensPerTask', 'Tokens ↓'], ['outputTokens', 'Total tokens'], ['timePerTask', 'Time per task'], ['y', 'Chart metric'], ['x', 'X axis metric']];
+  const ROW_METRICS = [['myIndex', 'Your index'], ['costPerTask', 'Cost / task ↓'], ['t3CostPerTurn', 'T3 $/turn ↓'], ['myUsageCostPerTurn', 'Your $/turn ↓'], ['costToRun', 'Total cost'], ['tokensPerTask', 'Tokens ↓'], ['outputTokens', 'Total tokens'], ['timePerTask', 'Time per task'], ['y', 'Chart metric'], ['x', 'X axis metric']];
   $('rowMetricSeg').innerHTML = ROW_METRICS.map(([v, t]) => `<button data-v="${v}" title="${v === 'y' ? 'Whatever is on the chart\'s Y axis' : v === 'x' ? 'Whatever is on the chart\'s X axis' : esc(METRICS[v].long)}">${t}</button>`).join('');
   function renderRows(models, dimmed = () => false) {
     const key = S.rowMetric === 'y' ? S.y : S.rowMetric === 'x' ? S.x : S.rowMetric, Mt = METRICS[key] || METRICS.costPerTask;
@@ -6481,7 +6585,7 @@
   }
   const rowSyncs = [
     ...[['rowMetricSeg', 'rowMetric'], ['rowScaleSeg', 'rowScale'], ['rowLayoutSeg', 'rowLayout']].map(([id, key]) =>
-      bindSeg(id, key, () => { markDirty(); updateMixUrl(); })),
+      bindSeg(id, key, () => { if (key === 'rowMetric') maybeLoadUsageForAxis(); markDirty(); updateMixUrl(); })),
   ];
 
   // ---------- benchmark grades and custom mix ----------
@@ -7056,7 +7160,7 @@
     const c = usageParse(text);
     if (!c) { usageMsg = { text: usageWhy({ code: 'link', message: '' }), error: true }; renderUsage(); return false; }
     if (usageCred?.gist !== c.gist) try { localStorage.removeItem(USAGE_CACHE_KEY); } catch {}
-    usageCred = c; U = null; usageMsg = null; store(USAGE_KEY, JSON.stringify(c));
+    usageCred = c; U = null; usageMsg = null; applyUsageTurnCosts(null); store(USAGE_KEY, JSON.stringify(c));
     return true;
   }
   // The envelope comes from the gist (or this device's copy, re-checked at most every 10 minutes: GitHub allows 60 reads
@@ -7108,6 +7212,9 @@
     if (!v || !d.range?.first || !Array.isArray(d.days) || !Array.isArray(d.models) || !Array.isArray(d.instances)) throw usageErr('format');
     return d;
   }
+  function maybeLoadUsageForAxis() {
+    if ((S.x === 'myUsageCostPerTurn' || S.y === 'myUsageCostPerTurn' || S.rowMetric === 'myUsageCostPerTurn') && usageCred && !U && !usageBusy) usageLoad();
+  }
   async function usageLoad(force = false) {
     if (!usageCred || usageBusy) return;
     usageBusy = true; usageMsg = null; renderUsage();
@@ -7120,9 +7227,12 @@
       }
       usageChecked = cache.checked;
       U = usagePrep(await usageDecrypt(cache.env));
+      applyUsageTurnCosts(U.d);
+      datesOf();
       usageMsg = note;
-    } catch (err) { U = null; usageMsg = { text: usageWhy(err), error: true }; }
+    } catch (err) { U = null; applyUsageTurnCosts(null); datesOf(); usageMsg = { text: usageWhy(err), error: true }; }
     usageBusy = false; renderUsage();
+    if (S.x === 'myUsageCostPerTurn' || S.y === 'myUsageCostPerTurn' || S.rowMetric === 'myUsageCostPerTurn') { renderList(); render(); }
   }
 
   // Dates are the collector's local days (its time zone), as 'YYYY-MM-DD'; i = days since the first one.
@@ -7982,15 +8092,28 @@
     let subBlock = '';
     if (subOn && pr && !pr.omitted) {
       const est = pr.lane === 2;
+      const activeSubKey = subAxisKey(S.x) ? S.x : S.y;
+      const capUnit = isTurnCostMetric(activeSubKey) ? 'turns/wk' : 'tasks/wk';
       const sourceUrl = pr.evidence?.sourceUrl;
       const source = typeof sourceUrl === 'string' && /^https:\/\//i.test(sourceUrl)
         ? `<a href="${esc(sourceUrl)}" target="_blank" rel="noopener">${esc(pr.sourceLabel)}</a>` : esc(pr.sourceLabel);
       subBlock = `<div class="t-cmp" style="padding-top:6px"><div style="font-variant-numeric:tabular-nums">Plan $: <b>${esc(PM.fmtPlanUsd(pr.planCost, est))}</b> · % of week: <b>${esc(PM.fmtPct(pr.pctSelected, est))}</b></div>` +
-        `<div class="note" style="font-variant-numeric:tabular-nums">${Number.isFinite(pr.tasksPerWeek) ? 'Plan capacity: ' + esc(PM.fmtTasksWk(pr.tasksPerWeek, est)) + ' tasks/wk' : 'Weekly quota unverified'}${pr.hasSubCap ? ' (50% cap)' : ''} · ${esc(pr.poolLabel)}</div>` +
+        `<div class="note" style="font-variant-numeric:tabular-nums">${Number.isFinite(pr.tasksPerWeek) ? 'Plan capacity: ' + esc(PM.fmtTasksWk(pr.tasksPerWeek, est)) + ' ' + capUnit : 'Weekly quota unverified'}${pr.hasSubCap ? ' (50% cap)' : ''} · ${esc(pr.poolLabel)}</div>` +
         (pr.hasSubCap ? `<div class="note" style="font-variant-numeric:tabular-nums">Shared limit: ${esc(PM.fmtPlanUsd(pr.planCostShared))} (${esc(PM.fmtPct(pr.pctShared))}) · Fable-only 50% cap: ${esc(PM.fmtPlanUsd(pr.planCostOwn))} (${esc(PM.fmtPct(pr.pctOwn))}) — active: <b>${pr.fableCapMode === 'own' ? 'Fable-only' : 'Shared limit'}</b></div>` : '') +
         (pr.caveat ? `<div class="note">${esc(pr.caveat)}</div>` : pr.note ? `<div class="note">${esc(pr.note)}</div>` : '') +
         `<div class="note">Source: ${source} · ${esc(pr.dataDate || '')}${pr.staleSince ? ' · last-known observation' : ''}</div></div>`;
     }
+    const turnNoteParts = [];
+    if ([S.x, S.y].includes('t3CostPerTurn') && m.t3CostPerTurn != null) {
+      const sample = [m.t3CostTurns ? `${count(m.t3CostTurns)} turns` : '', m.t3CostUsers ? `${count(m.t3CostUsers)} users` : ''].filter(Boolean).join(' · ');
+      turnNoteParts.push(`T3 Code (all users): ${money(m.t3CostPerTurn)}/turn API${sample ? ` (${sample})` : ''}`);
+    }
+    if ([S.x, S.y].includes('myUsageCostPerTurn') && m.myUsageCostPerTurn != null) {
+      const med = m.myUsageMedianTurn != null ? ` · median ${money(m.myUsageMedianTurn)}` : '';
+      const rng = Array.isArray(m.myUsageRange) ? ` · ${fmtDay(m.myUsageRange[0])}–${fmtDay(m.myUsageRange[1])}` : '';
+      turnNoteParts.push(`Your T3 Code usage: avg ${money(m.myUsageCostPerTurn)}/turn API${med}${m.myUsageTurns ? ` · ${count(m.myUsageTurns)} turns` : ''}${rng}`);
+    }
+    const turnFootHtml = turnNoteParts.map((s) => `<div class="t-foot">${esc(s)}</div>`).join('');
     // the rows the comparison already shows (in its "This" column) aren't repeated below it
     const rows = [S.y, S.x, ...['intelligence', 'costPerTask', 'costToRun', 'priceBlended', 'tokensPerTask', 'outputSpeed', 'e2eMean'].filter((k) => k !== S.x && k !== S.y)]
       .filter((k) => m[k] != null && !cmp.keys.includes(k))
@@ -8006,7 +8129,7 @@
     const sw = dual !== 'off' ? `background:${p.val};box-shadow:0 0 0 2px ${p.lab}` : `background:${p.color}`;
     tip.innerHTML = `<div class="t-name"><i style="${sw}"></i>${esc(m.label)}</div>
       <div class="t-sub">${esc(m.creator)} · ${EFFORT_LABEL[m.effort]} effort${p.anchorOnly ? ` (shown for the ladder; your effort filter hides ${EFFORT_LABEL[m.effort]})` : ''}${p.auto ? ' · shown by Also show, not selected' : ''} · ${m.openWeights ? 'open weights' : 'proprietary'}${m.releaseDate ? ' · ' + m.releaseDate : ''}${m.estimated ? ' · Intelligence Index estimated by Artificial Analysis' : ''}${m.myEst && [S.x, S.y].some((k) => MY_SCORED.has(k)) ? ` · ${Math.round(m.myEst * 100)}% of Your index filled from another effort` : ''}${S.pinned.has(m.id) ? ' · pinned' : ''}</div>
-      ${subBlock}${cmp.html}${cmpRel ? `<div class="note" style="margin:-2px 0 6px">${esc(cmpRel)}</div>` : ''}${rows ? `<table>${rows}</table>` : ''}${[...new Set([S.y, S.x].map((k) => METRICS[k].ext).filter(Boolean))].map((e) => { const r = m.ext?.[e.key]; return r ? `<div class="t-foot">${esc(e.label)} lists it as “${esc(r.name)}”${r.guessed ? ' (effort not stated)' : ''}</div>` : ''; }).join('')}<div class="t-foot">${p.ghost ? `On the frontier but not selected · ${touch ? 'tap again' : 'click'} to add it` : `${touch ? 'Tap again' : 'Click'} to ${S.pinned.has(m.id) ? 'unpin' : 'pin'}`}</div>`;
+      ${subBlock}${cmp.html}${cmpRel ? `<div class="note" style="margin:-2px 0 6px">${esc(cmpRel)}</div>` : ''}${rows ? `<table>${rows}</table>` : ''}${[...new Set([S.y, S.x].map((k) => METRICS[k].ext).filter(Boolean))].map((e) => { const r = m.ext?.[e.key]; return r ? `<div class="t-foot">${esc(e.label)} lists it as “${esc(r.name)}”${r.guessed ? ' (effort not stated)' : ''}</div>` : ''; }).join('')}${turnFootHtml}<div class="t-foot">${p.ghost ? `On the frontier but not selected · ${touch ? 'tap again' : 'click'} to add it` : `${touch ? 'Tap again' : 'Click'} to ${S.pinned.has(m.id) ? 'unpin' : 'pin'}`}</div>`;
     tip.classList.toggle('docked', touch); tip.classList.toggle('cmp', !!cmp.html);
     tip.style.display = 'block';
     const r = tip.getBoundingClientRect();
@@ -8566,6 +8689,7 @@
     addEventListener('resize', () => { if (subPopOpen) positionPlansPop(); });
   }
   fixAxes(); fixMarks(); syncControls(); applyWide(); applyTheme(); renderSetSelect(); renderList(); render(); renderAgents();
+  maybeLoadUsageForAxis();
   checkNews(qp.has('celebrate')); // ?celebrate previews the celebration (the latest feed entries and benchmark updates)
   sync(false);
   // The deploy refreshes the site's copy every 30 minutes in theory, but GitHub often starts it hours late: a copy more

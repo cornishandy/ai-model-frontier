@@ -18,7 +18,7 @@
   const PLANS_STORAGE_KEY = 'aa-charts:plans-v1';
   const PRICE_MODES = ['api', 'plan', 'pct'];
   const LEGACY_AXES = new Set(['planCost', 'planTasks']);
-  const PRICE_ELIGIBLE_METRICS = new Set(['costPerTask', 'myCost']);
+  const PRICE_ELIGIBLE_METRICS = new Set(['costPerTask', 'myCost', 't3CostPerTurn', 'myUsageCostPerTurn']);
   const UTIL_STEPS = [1, 0.75, 0.5, 0.25];
   const LAB_ORDER = ['anthropic', 'openai', 'google', 'xai'];
 
@@ -865,6 +865,9 @@
         default:
           break;
       }
+    }
+    if (out.y === 'myUsageCostPerTurn' && !(out.autoPts && hasOwn(out.autoPts, 'myUsageCostPerTurn'))) {
+      delete out.autoBasePts;
     }
     return out;
   }

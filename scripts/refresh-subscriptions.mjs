@@ -19,7 +19,11 @@ export async function refreshSubscriptions({root=ROOT, outDir=path.join(root,'da
   const bundled = {catalog:parseAssignment(allowanceJs,'PLAN_ALLOWANCES'), shares:parseAssignment(shareJs,'PLAN_SHARES')};
   const loadPredecessor = () => readPrevious({fetcher,bundled,verifyFirstInstall:() => verifyFirstPagesInstall(fetcher)});
   const previous = await loadPredecessor();
-  const state = await collectSources(previous,adapters,{fetcher,models,log});
+  let t3TurnCosts = null;
+  const wrappedAdapters = typeof adapters.priors === 'function'
+    ? { ...adapters, priors: (opts) => adapters.priors({ ...opts, onT3TurnCosts: (data) => { t3TurnCosts = data; } }) }
+    : adapters;
+  const state = await collectSources(previous,wrappedAdapters,{fetcher,models,log});
   const {catalog,shares} = buildCatalogs(state);
   await mkdir(outDir,{recursive:true});
   const stage = await mkdtemp(path.join(outDir,'.subscriptions-'));
@@ -35,7 +39,7 @@ export async function refreshSubscriptions({root=ROOT, outDir=path.join(root,'da
     for (const f of Object.keys(outputs)) await rename(path.join(stage,f),path.join(outDir,f));
   } finally { await rm(stage,{recursive:true,force:true}); }
   log('Subscription snapshot '+catalog.refresh.id.slice(0,12)+' · '+Object.keys(catalog.plans).length+' plans · '+Object.keys(catalog.allowances).length+' observations');
-  return {state,catalog,shares};
+  return {state,catalog,shares,t3TurnCosts};
 }
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const data = parseAssignment(await get(path.join(ROOT,'data'),'models.js'),'AA_DATA');

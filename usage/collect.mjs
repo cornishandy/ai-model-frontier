@@ -20,6 +20,9 @@ const ownerLogin = s => typeof s === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}
 const here = path.dirname(fileURLToPath(import.meta.url));
 const BILLING = { claudeAgent: 'subscription', codex: 'subscription', codex_lean: 'subscription', antigravity: 'subscription', codex_openai_api: 'api', opencode: 'api', grok: 'unknown' };
 const LABELS = { claudeAgent: 'Claude', codex: 'Codex', codex_lean: 'Codex · lean reviewers', codex_openai_api: 'Codex — OpenAI API (paid)', antigravity: 'Antigravity', opencode: 'OpenCode', grok: 'Grok' };
+const TURN_EFFORTS = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'non-reasoning', 'default'];
+const TURN_EFFORT_ALIASES = { none: 'non-reasoning', adaptive: 'default' };
+const MODEL_EFFORT_SUFFIX_RE = /^(.+)-(minimal|low|medium|high|xhigh|max)$/i;
 // Antigravity's names for Gemini 3.1 Pro (the owner confirmed). T3 Code's usageModelAliases setting overrides these.
 const DEFAULT_MODEL_ALIASES = { 'gemini-pro-agent': 'gemini-3.1-pro-preview', 'gemini-pro-default': 'gemini-3.1-pro-preview' };
 class UsageError extends Error {}
@@ -28,6 +31,7 @@ const requireThat = (ok, message) => { if (!ok) fail(message); };
 const isCount = n => Number.isSafeInteger(n) && n >= 0;
 const isCost = n => n === null || (typeof n === 'number' && Number.isFinite(n) && n >= 0);
 const safeId = s => typeof s === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{0,159}$/.test(s);
+const safeAaFamily = s => typeof s === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(s);
 const safeLabel = s => typeof s === 'string' && s.length <= 200 && !/[\r\n\x00-\x1f]/.test(s);
 const safeProject = s => safeLabel(s) && s.length > 0 && s !== '.' && s !== '..' && !/[\\/]/.test(s);
 const projectName = cwd => typeof cwd === 'string' && safeProject(path.basename(cwd)) ? path.basename(cwd) : null;
@@ -105,7 +109,11 @@ async function inspectFile(file, provider, wanted, scanAll = false) {
       const r = wanted[i];
       if (provider === 'grok') {
         const v = grok.get(JSON.stringify([r[0], r.model, ...r.slice(3, 8)]));
-        if (v) { requireThat(Math.abs(v.cost - r[9]) < 1e-9, 'Grok cache: cost column no longer matches raw ticks'); verified.add(i); }
+        if (v) {
+          requireThat(Math.abs(v.cost - r[9]) < 1e-9, 'Grok cache: cost column no longer matches raw ticks');
+          requireThat(r.length <= 14 || r[14] === null || r[14] === v.requests, 'Grok cache: call-count column no longer matches raw modelCalls');
+          verified.add(i);
+        }
       } else {
         if (Date.parse(x.timestamp) !== r[0]) continue;
         const isTur = provider === 'codex' && x.type === 'token_usage_record';
@@ -118,7 +126,7 @@ async function inspectFile(file, provider, wanted, scanAll = false) {
         if (rawModel && rawModel !== r.model) continue;
         if (JSON.stringify(cacheTokens(provider, u)) !== JSON.stringify(r.slice(3, 8))) continue;
         if (provider === 'claude') {
-          if (r[8] !== `${x.message.id}:${x.requestId}`) { keyMismatch.add(i); continue; }
+          if (r[8] !== `${x.message.id}:${x.requestId ?? ''}`) { keyMismatch.add(i); continue; }
         }
         if (isTur) {
           turSeen.add(i);
@@ -179,26 +187,27 @@ function findUsageCache(home) {
 
 async function readCache(home, noProjects, warn) {
   const found = findUsageCache(home);
-  if (!found) { warn('T3 usage cache is missing'); return { events: [], verified: 0, duplicates: 0, synthetic: 0, missingRaw: 0, missingSource: true }; }
+  if (!found) { warn('T3 usage cache is missing'); return { events: [], grokTurns: [], verified: 0, duplicates: 0, synthetic: 0, missingRaw: 0, missingSource: true }; }
   const c = readJSON(found.file, 'T3 usage cache');
-  requireThat(c.version === found.version && (c.version === 5 || c.version === 17) && Array.isArray(c.models) && Array.isArray(c.sessions) && c.sources && typeof c.sources === 'object' && !Array.isArray(c.sources) && c.files && typeof c.files === 'object' && !Array.isArray(c.files), 'T3 usage cache: expected version 5 or 17 structure');
+  requireThat(c.version === found.version && (c.version === 5 || c.version === 17 || c.version === 18) && Array.isArray(c.models) && Array.isArray(c.sessions) && c.sources && typeof c.sources === 'object' && !Array.isArray(c.sources) && c.files && typeof c.files === 'object' && !Array.isArray(c.files), 'T3 usage cache: expected version 5, 17 or 18 structure');
   requireThat(c.models.every(m => m === '<synthetic>' || safeId(m)) && c.sessions.every(s => typeof s === 'string'), 'T3 usage cache: invalid model/session dictionaries');
   const roots = sourceRoots(home);
   for (const [k, s] of Object.entries(c.sources)) requireThat(roots.some(r => k === `${r.provider}\0${r.dir}` && s.dir === r.dir), 'T3 usage cache: unverified source root');
-  const events = [], seen = new Map(), sampled = new Set(), hasRaw = new Set();
+  const events = [], grokTurns = [], seen = new Map(), sampled = new Set(), hasRaw = new Set();
   let verified = 0, duplicates = 0, synthetic = 0, missingRaw = 0;
   for (const [file, entry] of Object.entries(c.files).sort(([a], [b]) => a.localeCompare(b))) {
     requireThat(entry && typeof entry === 'object', 'T3 usage cache: invalid file metadata');
     const root = roots.find(r => entry.p === r.provider && file.startsWith(r.dir + path.sep));
-    requireThat(root && c.sources[`${root.provider}\0${root.dir}`] && path.resolve(file) === file && Array.isArray(entry.r) && (entry.t === undefined || (c.version === 17 && Array.isArray(entry.t))), 'T3 usage cache: invalid file entry');
+    requireThat(root && c.sources[`${root.provider}\0${root.dir}`] && path.resolve(file) === file && Array.isArray(entry.r) && (entry.t === undefined || ((c.version === 17 || c.version === 18) && Array.isArray(entry.t))), 'T3 usage cache: invalid file entry');
     const rows = entry.t?.length ? [...entry.r.map(r => [r, 'r']), ...entry.t.map(r => [r, 't'])] : entry.r.map(r => [r, 'r']);
     if (root.emptyOnly) { requireThat(rows.length === 0, 'T3 usage cache: unverified provider rows'); continue; }
     const available = fs.existsSync(file);
     const wanted = [];
     for (const [r] of rows) {
+      const maxLen = c.version === 18 ? 15 : 14;
       const layoutOk = c.version === 5
         ? Array.isArray(r) && r.length === 11 && (r[10] === 0 || r[10] === 1)
-        : Array.isArray(r) && r.length >= 11 && r.length <= 14 && (r[10] === 0 || r[10] === 1 || r[10] === 2) && (r.length <= 11 || r[11] === null || (isCount(r[11]) && r[11] < c.models.length)) && (r.length <= 12 || r[12] === null || typeof r[12] === 'string') && (r.length <= 13 || r[13] === null || (isCount(r[13]) && r[13] <= r[5]));
+        : Array.isArray(r) && r.length >= 11 && r.length <= maxLen && (r[10] === 0 || r[10] === 1 || r[10] === 2) && (r.length <= 11 || r[11] === null || (isCount(r[11]) && r[11] < c.models.length)) && (r.length <= 12 || r[12] === null || typeof r[12] === 'string') && (r.length <= 13 || r[13] === null || (isCount(r[13]) && r[13] <= r[5])) && (r.length <= 14 || r[14] === null || (isCount(r[14]) && r[14] > 0));
       requireThat(layoutOk && isCount(r[0]) && r[0] > 0 && !Number.isNaN(new Date(r[0]).getTime()) && isCount(r[1]) && r[1] < c.models.length && isCount(r[2]) && r[2] < c.sessions.length && (r[8] === null || typeof r[8] === 'string') && isCost(r[9]), 'T3 usage cache: row layout changed');
       tokens(r.slice(3, 8), 'T3 usage cache');
       if (c.models[r[1]] === '<synthetic>') continue;
@@ -223,24 +232,34 @@ async function readCache(home, noProjects, warn) {
       if (model === '<synthetic>') { synthetic++; continue; }
       // A millisecond timestamp alone is not unique: several genuine calls can share it.
       const key = r[8] === null ? JSON.stringify([root.instance, c.sessions[r[2]], r[0], model, ...r.slice(3, 8), r[9]]) : `${root.instance}:${r[8]}`;
-      const signature = JSON.stringify([r[0], model, ...r.slice(3, 8), r[9]]);
+      // Verified Claude forked transcripts can re-log the same message ID with identical model/tokens/cost at a later timestamp; keep the earliest timestamp deterministically.
+      const isClaudeForkKey = entry.p === 'claude' && r[8] !== null;
+      const signature = isClaudeForkKey ? JSON.stringify([model, ...r.slice(3, 8), r[9]]) : JSON.stringify([r[0], model, ...r.slice(3, 8), r[9]]);
       const nth = r[8] === null ? (partCounts[part].get(key) ?? 0) + 1 : 1;
       if (r[8] === null) partCounts[part].set(key, nth);
       if (seen.has(key)) {
         const prior = seen.get(key);
         requireThat(prior.signature === signature, 'T3 usage cache: conflicting dedupe key');
-        if (r[8] !== null || nth <= prior.emitted) { duplicates++; continue; }
+        if (r[8] !== null || nth <= prior.emitted) {
+          if (isClaudeForkKey && prior.event && r[0] < prior.event.ts) prior.event.ts = r[0];
+          duplicates++; continue;
+        }
         prior.emitted = nth;
       } else {
-        seen.set(key, { signature, emitted: nth });
+        seen.set(key, { signature, emitted: nth, event: null });
       }
       let requests = 1, cost = r[9];
       if (entry.p === 'grok') {
         const usage = info.grok.get(JSON.stringify([r[0], model, ...r.slice(3, 8)]));
         requireThat(usage, 'Grok cache: raw model call counts unavailable');
         requests = usage.requests; cost = usage.cost;
+        const turnPrefix = typeof r[8] === 'string' ? /^([^:]+):(t3-xai-prompt-(\d+)|task-completed-[^:]+):/.exec(r[8]) : null;
+        const turnId = turnPrefix ? `${turnPrefix[1]}:${turnPrefix[2]}` : (r[8] !== null ? `${c.sessions[r[2]]}:key:${r[8]}` : `${c.sessions[r[2]]}:ts:${r[0]}:${grokTurns.length}`);
+        if (cost !== null && cost > 0) grokTurns.push({ turnId, sessionId: c.sessions[r[2]], turnNum: turnPrefix?.[3] ?? null, model, ts: r[0], cost });
       }
-      events.push({ source: 't3-usage-cache', model, instance: root.instance, driver: entry.p === 'claude' ? 'claudeAgent' : entry.p, project: noProjects ? null : info.project, session: `${root.instance}:${c.sessions[r[2]]}`, ts: r[0], requests, t: r.slice(3, 8), providerCost: cost });
+      const ev = { source: 't3-usage-cache', model, instance: root.instance, driver: entry.p === 'claude' ? 'claudeAgent' : entry.p, project: noProjects ? null : info.project, session: `${root.instance}:${c.sessions[r[2]]}`, ts: r[0], requests, t: r.slice(3, 8), providerCost: cost };
+      if (seen.get(key)?.event === null) seen.get(key).event = ev;
+      events.push(ev);
     }
   }
   if (missingRaw) warn(`${missingRaw} cached files no longer have raw logs; their projects may be omitted`);
@@ -250,7 +269,7 @@ async function readCache(home, noProjects, warn) {
     requireThat([...sampled].some(k => k.startsWith(`${r.instance}:`)), 'T3 cache: cannot verify a model against raw logs');
     for (const model of models) if (hasRaw.has(`${r.instance}:${model}`)) requireThat([...sampled].some(k => k.startsWith(`${r.instance}:${model}:`)), 'T3 cache: cannot verify a model against raw logs');
   }
-  return { events, verified, duplicates, synthetic, missingRaw };
+  return { events, grokTurns, verified, duplicates, synthetic, missingRaw };
 }
 
 // Fetch a consistent WAL snapshot, then release it before processing any rows.
@@ -480,12 +499,66 @@ function readAntigravity(home, agInstances, warn, note) {
   return { events, covered, files, unreadable, collapsed: stored - events.length };
 }
 
+function parseTurnEffort(rawOptions, rawModel) {
+  const suffix = typeof rawModel === 'string' ? MODEL_EFFORT_SUFFIX_RE.exec(rawModel) : null;
+  const cleanModel = suffix ? suffix[1] : rawModel;
+  let effort = null;
+  if (typeof rawOptions === 'string' && rawOptions) {
+    try {
+      const arr = JSON.parse(rawOptions);
+      if (Array.isArray(arr)) {
+        const opt = arr.find(o => o && typeof o === 'object' && ['effort', 'reasoningEffort', 'thought_level', 'variant'].includes(o.id) && typeof o.value === 'string');
+        if (opt) {
+          const v = opt.value.trim().toLowerCase();
+          const mapped = TURN_EFFORT_ALIASES[v] ?? v;
+          effort = TURN_EFFORTS.includes(mapped) ? mapped : '';
+        }
+      }
+    } catch { /* ignore unparseable options */ }
+  }
+  if (effort === '') return { model: cleanModel, effort: null };
+  if (effort) return { model: cleanModel, effort };
+  if (suffix) return { model: cleanModel, effort: suffix[2].toLowerCase() };
+  return { model: rawModel, effort: 'default' };
+}
+
 function readT3(home, noProjects, openCodeEvents, warn, note, antigravityCovered = new Set()) {
   const file = path.join(home, '.t3/userdata/statev2.sqlite');
-  if (!fs.existsSync(file)) { warn('T3 state database is missing'); note('missing_source', 't3-turns'); return { events: [], excluded: 0, covered: 0, absent: 0 }; }
-  const rows = fetchDatabaseRows(file, 'T3 state', db => query(db, `SELECT t.provider_turn_id,t.provider_thread_id,t.started_at,t.completed_at,json_extract(t.payload_json,'$.turnTokenUsage') usage,coalesce(a.provider_instance_id,r.provider_instance_id,pt.provider_instance_id,s.provider_instance_id,a.provider,r.provider,pt.provider,s.provider) instance,coalesce(a.provider,r.provider,pt.driver,s.driver,pt.provider,s.provider) driver,coalesce(json_extract(t.payload_json,'$.modelSelection.model'),json_extract(a.payload_json,'$.modelSelection.model'),json_extract(r.payload_json,'$.modelSelection.model')) model,p.workspace_root FROM orchestration_v2_projection_provider_turns t LEFT JOIN orchestration_v2_projection_run_attempts a ON a.attempt_id=t.run_attempt_id LEFT JOIN orchestration_v2_projection_runs r ON r.run_id=a.run_id LEFT JOIN orchestration_v2_projection_provider_threads pt ON pt.provider_thread_id=t.provider_thread_id LEFT JOIN orchestration_v2_projection_provider_sessions s ON s.provider_session_id=pt.provider_session_id LEFT JOIN projection_threads th ON th.thread_id=t.thread_id LEFT JOIN projection_projects p ON p.project_id=th.project_id`, 'T3 state'));
-  const events = []; let excluded = 0, covered = 0, absent = 0;
+  if (!fs.existsSync(file)) { warn('T3 state database is missing'); note('missing_source', 't3-turns'); return { events: [], excluded: 0, covered: 0, absent: 0, turnRecords: [], grokTurnMeta: new Map(), grokSessionMeta: new Map() }; }
+  const rows = fetchDatabaseRows(file, 'T3 state', db => query(db, `SELECT t.provider_turn_id,t.provider_thread_id,t.started_at,t.completed_at,json_extract(t.payload_json,'$.turnTokenUsage') usage,coalesce(a.provider_instance_id,r.provider_instance_id,pt.provider_instance_id,s.provider_instance_id,a.provider,r.provider,pt.provider,s.provider) instance,coalesce(a.provider,r.provider,pt.driver,s.driver,pt.provider,s.provider) driver,coalesce(json_extract(t.payload_json,'$.modelSelection.model'),json_extract(a.payload_json,'$.modelSelection.model'),json_extract(r.payload_json,'$.modelSelection.model')) model,coalesce(json_extract(t.payload_json,'$.modelSelection.options'),json_extract(a.payload_json,'$.modelSelection.options'),json_extract(r.payload_json,'$.modelSelection.options')) options,p.workspace_root FROM orchestration_v2_projection_provider_turns t LEFT JOIN orchestration_v2_projection_run_attempts a ON a.attempt_id=t.run_attempt_id LEFT JOIN orchestration_v2_projection_runs r ON r.run_id=a.run_id LEFT JOIN orchestration_v2_projection_provider_threads pt ON pt.provider_thread_id=t.provider_thread_id LEFT JOIN orchestration_v2_projection_provider_sessions s ON s.provider_session_id=pt.provider_session_id LEFT JOIN projection_threads th ON th.thread_id=t.thread_id LEFT JOIN projection_projects p ON p.project_id=th.project_id`, 'T3 state'));
+  const events = [], turnRecords = [], grokTurnMeta = new Map(), grokSessionSeen = new Map();
+  let excluded = 0, covered = 0, absent = 0;
   for (const r of rows) {
+    // Capture per-effort completed turn telemetry across all drivers (for personal cost-per-turn chart only).
+    if (r.completed_at && Number.isFinite(Date.parse(r.completed_at)) && r.model && safeId(r.model)) {
+      const { model: cleanModel, effort } = parseTurnEffort(r.options, r.model);
+      if (effort && safeId(cleanModel)) {
+        let grokTurnKey = null, grokSessionId = null;
+        if (r.driver === 'grok' && typeof r.provider_turn_id === 'string') {
+          const gm = /%3Agrok%3A([0-9a-f-]+)%3Aturn%3A(\d+)/i.exec(r.provider_turn_id);
+          if (gm) {
+            grokSessionId = gm[1];
+            grokTurnKey = `${gm[1]}:${gm[2]}`;
+            const info = { model: cleanModel, effort };
+            grokTurnMeta.set(grokTurnKey, info);
+            const prev = grokSessionSeen.get(gm[1]);
+            if (prev === undefined) grokSessionSeen.set(gm[1], info);
+            else if (prev !== null && (prev.model !== info.model || prev.effort !== info.effort)) grokSessionSeen.set(gm[1], null);
+          }
+        }
+        if (r.usage !== null) {
+          let tu = null;
+          try { tu = JSON.parse(r.usage); } catch { /* validated below if eligible */ }
+          if (tu && tu.usageScope === 'main_agent' && tu.usageStatus === 'complete') {
+            const fresh = tu.inputTokens - tu.cachedInputTokens - tu.cacheCreationTokens;
+            const vals = [fresh, tu.cachedInputTokens, tu.cacheCreationTokens, tu.outputTokens, tu.reasoningTokens];
+            if (vals.every(isCount) && vals[4] <= vals[3]) {
+              turnRecords.push({ model: cleanModel, effort, ts: Date.parse(r.completed_at), t: vals, providerCost: null, grokTurnKey, grokSessionId });
+            }
+          }
+        }
+      }
+    }
     // An Antigravity instance with its own call records: its T3 turns would count the same use again.
     const eligible = (r.driver === 'antigravity' && !antigravityCovered.has(r.instance)) || r.driver === 'opencode';
     if (!eligible) { if (r.usage !== null) excluded++; continue; }
@@ -512,8 +585,9 @@ function readT3(home, noProjects, openCodeEvents, warn, note, antigravityCovered
     if (u.hasSubagents) { warn('T3 main-agent-only usage omits unreported subagent tokens'); note('unreported_subagents', 't3-turns'); }
     events.push({ source: 't3-turns', model, instance: r.instance, driver: r.driver, requestUnit: 'turns', project: noProjects ? null : projectName(r.workspace_root), session: `${r.instance}:${r.provider_thread_id}`, ts: Date.parse(r.completed_at), requests: 1, t, providerCost: null });
   }
+  const grokSessionMeta = new Map([...grokSessionSeen].filter(([, v]) => v !== null));
   if (absent) warn(`Eligible T3 turns without token telemetry: ${absent}; no usage is invented`);
-  return { events, excluded, covered, absent };
+  return { events, excluded, covered, absent, turnRecords, grokTurnMeta, grokSessionMeta };
 }
 
 const normalize = s => s.toLowerCase().replace(/[._]/g, '-');
@@ -642,6 +716,85 @@ export async function collect({ home = os.homedir(), aaFile = path.join(here, '.
     const source = sources.get(e.source); source.rows++; if (day < source.first) source.first = day; if (day > source.last) source.last = day;
   }
   const dayList = [...days].sort(([a],[b]) => a.localeCompare(b)).map(([d,r]) => ({ d, r: [...r.values()].sort((a,b) => a[0]-b[0] || a[1]-b[1] || a[2]-b[2]).map(row => [...row.slice(0,9),roundCost(row[9])]) }));
+  // Aggregate personal per-effort turn costs across all four labs (statev2 complete turns + matched Grok turns).
+  const turnPriceCache = new Map();
+  const resolveTurnModel = (modelId, providerOnly) => {
+    const k = `${modelId}\0${providerOnly ? 1 : 0}`;
+    if (!turnPriceCache.has(k)) turnPriceCache.set(k, resolvePrice(modelId, aliases, rates, aa, providerOnly));
+    return turnPriceCache.get(k);
+  };
+  const turnBuckets = new Map();
+  const addTurnSample = (modelId, effort, ts, cost) => {
+    if (!effort || !(cost > 0) || !Number.isFinite(cost) || !Number.isFinite(ts) || ts <= 0) return;
+    const resolved = resolveTurnModel(modelId, false);
+    if (!resolved.aa || /[\\/]/.test(resolved.aa)) return;
+    const parts = Object.fromEntries(formatter.formatToParts(ts).map(x => [x.type, x.value]));
+    const day = `${parts.year}-${parts.month}-${parts.day}`;
+    const key = `${resolved.aa}::${effort}`;
+    let b = turnBuckets.get(key);
+    if (!b) { b = { aa: resolved.aa, effort, turns: 0, costUsd: 0, costs: [], first: day, last: day }; turnBuckets.set(key, b); }
+    b.turns++;
+    b.costUsd += cost;
+    b.costs.push(cost);
+    if (day < b.first) b.first = day;
+    if (day > b.last) b.last = day;
+  };
+  // Sum multi-model Grok rows per verified turn identity so each turn emits one sample, with verified providerCost taking precedence over statev2.
+  const grokByTurn = new Map();
+  for (const g of cache.grokTurns ?? []) {
+    let cur = grokByTurn.get(g.turnId);
+    if (!cur) { cur = { sessionId: g.sessionId, turnNum: g.turnNum, model: g.model, ts: g.ts, cost: 0 }; grokByTurn.set(g.turnId, cur); }
+    cur.cost += g.cost;
+    if (g.ts > cur.ts) cur.ts = g.ts;
+    if (g.turnNum && !cur.turnNum) cur.turnNum = g.turnNum;
+  }
+  const coveredGrokTurns = new Set(), turnRecs = t3.turnRecords ?? [];
+  const grokRecsBySession = new Map();
+  for (const rec of turnRecs) {
+    const sid = rec.grokSessionId || (typeof rec.grokTurnKey === 'string' ? rec.grokTurnKey.split(':')[0] : null);
+    if (!sid || !rec.grokTurnKey) continue;
+    if (!grokRecsBySession.has(sid)) grokRecsBySession.set(sid, []);
+    grokRecsBySession.get(sid).push(rec);
+  }
+  for (const g of grokByTurn.values()) {
+    const turnKey = g.turnNum ? `${g.sessionId}:${g.turnNum}` : null;
+    const exactMeta = turnKey ? t3.grokTurnMeta?.get(turnKey) : null;
+    const meta = exactMeta || t3.grokSessionMeta?.get(g.sessionId) || null;
+    if (meta && g.cost > 0) {
+      if (turnKey) coveredGrokTurns.add(turnKey);
+      else {
+        // Legacy Grok key without turnNum: cover at most one matching uncovered statev2 turn in the same session.
+        const cands = (grokRecsBySession.get(g.sessionId) ?? []).filter(r => !coveredGrokTurns.has(r.grokTurnKey));
+        let match = null;
+        if (Number.isFinite(g.ts)) {
+          let bestDiff = 5001;
+          for (const r of cands) {
+            if (!Number.isFinite(r.ts)) continue;
+            const diff = Math.abs(r.ts - g.ts);
+            if (diff < bestDiff) { bestDiff = diff; match = r; }
+          }
+        }
+        if (!match && !Number.isFinite(g.ts) && cands.length) match = cands[0];
+        if (match) coveredGrokTurns.add(match.grokTurnKey);
+      }
+      addTurnSample(meta.model || g.model, meta.effort, g.ts, g.cost);
+    }
+  }
+  for (const rec of turnRecs) {
+    if (rec.grokTurnKey && coveredGrokTurns.has(rec.grokTurnKey)) continue;
+    const resolved = resolveTurnModel(rec.model, false);
+    const cost = eventCost(rec, resolved.price);
+    if (cost !== null && cost > 0) addTurnSample(rec.model, rec.effort, rec.ts, cost);
+  }
+  const turnCosts = [...turnBuckets.values()]
+    .sort((a, b) => a.aa.localeCompare(b.aa) || a.effort.localeCompare(b.effort))
+    .map(b => {
+      b.costs.sort((x, y) => x - y);
+      const mid = b.costs.length >> 1;
+      const median = b.costs.length % 2 ? b.costs[mid] : (b.costs[mid - 1] + b.costs[mid]) / 2;
+      return { aa: b.aa, effort: b.effort, turns: b.turns, costUsd: roundCost(b.costUsd), medianUsd: roundCost(median), first: b.first, last: b.last };
+    });
+  const aaFamilies = new Set(aa.map(m => m.family));
   if (!cache.missingSource) note('cache_snapshot', 't3-usage-cache');
   if (cache.missingRaw) note('missing_raw_logs', 't3-usage-cache', cache.missingRaw);
   if (cache.missingSource) note('missing_source', 't3-usage-cache');
@@ -649,8 +802,8 @@ export async function collect({ home = os.homedir(), aaFile = path.join(here, '.
   note('service_tier_premiums_omitted', 'pricing');
   const unpriced = new Set([...coverage.values()].filter(x => x.code === 'unpriced_model').map(x => x.modelIdx));
   if (unpriced.size) warning(`Unpriced models: ${unpriced.size}; costs remain unknown`);
-  const payload = { coverage: [...coverage.values()].sort((a,b) => `${a.code}:${a.source}:${a.modelIdx}`.localeCompare(`${b.code}:${b.source}:${b.modelIdx}`)), schema: 'aimf-usage/1', generatedAt: now.toISOString(), tz, range: { first: dayList[0].d, last: dayList.at(-1).d }, sources: [...sources.values()].sort((a,b) => a.id.localeCompare(b.id)), instances: instanceInfo, models, projects, days: dayList, hours: [...hours.values()].sort((a,b) => a[0]-b[0] || a[1]-b[1]).map(r => [...r.slice(0,3),roundCost(r[3])]), sessions: { count: sessions.size, byDay: [...sessionDays].sort(([a],[b]) => a.localeCompare(b)).map(([d,s]) => [d,s.size]) } };
-  const validated = serializePayload(payload, { home });
+  const payload = { coverage: [...coverage.values()].sort((a,b) => `${a.code}:${a.source}:${a.modelIdx}`.localeCompare(`${b.code}:${b.source}:${b.modelIdx}`)), ...(turnCosts.length ? { turnCosts } : {}), schema: 'aimf-usage/1', generatedAt: now.toISOString(), tz, range: { first: dayList[0].d, last: dayList.at(-1).d }, sources: [...sources.values()].sort((a,b) => a.id.localeCompare(b.id)), instances: instanceInfo, models, projects, days: dayList, hours: [...hours.values()].sort((a,b) => a[0]-b[0] || a[1]-b[1]).map(r => [...r.slice(0,3),roundCost(r[3])]), sessions: { count: sessions.size, byDay: [...sessionDays].sort(([a],[b]) => a.localeCompare(b)).map(([d,s]) => [d,s.size]) } };
+  const validated = serializePayload(payload, { home, aaFamilies });
   for (const message of warnings) warn(message);
   return { payload: validated, warnings: [...warnings], checks: { cacheSamples: cache.verified, cacheDuplicates: cache.duplicates, syntheticDropped: cache.synthetic, openCodeMigrationDuplicates: oc.duplicates, openCodeZeroUsageDropped: oc.zero, t3OverlapExcluded: t3.excluded, openCodeTurnsReconciled: t3.covered, t3MissingTelemetry: t3.absent, antigravityFiles: ag.files, antigravityCopiesCollapsed: ag.collapsed, antigravityUnreadable: ag.unreadable } };
 }
@@ -668,15 +821,16 @@ export function serializePayload(p, options) {
     hours: p.hours.map(r => Array.from(r)),
     sessions: { count: p.sessions.count, byDay: p.sessions.byDay.map(r => Array.from(r)) },
     ...(p.coverage === undefined ? {} : { coverage: p.coverage.map(c => ({ code: c.code, source: c.source, modelIdx: c.modelIdx, count: c.count })) }),
+    ...(p.turnCosts === undefined ? {} : { turnCosts: p.turnCosts.map(x => ({ aa: x.aa, effort: x.effort, turns: x.turns, costUsd: x.costUsd, medianUsd: x.medianUsd, first: x.first, last: x.last })) }),
   };
   validatePayload(payload, options);
   return payload;
 }
 
 // Strict allowlists also serve as a privacy barrier against accidentally adding raw fields.
-export function validatePayload(p, { home = os.homedir() } = {}) {
+export function validatePayload(p, { home = os.homedir(), aaFamilies = null } = {}) {
   const keys = (obj, expected, label, optional = []) => requireThat(obj && typeof obj === 'object' && !Array.isArray(obj) && Object.keys(obj).every(k => [...expected, ...optional].includes(k)) && expected.every(k => Object.hasOwn(obj, k)), `${label}: invalid fields`);
-  keys(p, ['schema','generatedAt','tz','range','sources','instances','models','projects','days','hours','sessions'], 'Payload', ['coverage']);
+  keys(p, ['schema','generatedAt','tz','range','sources','instances','models','projects','days','hours','sessions'], 'Payload', ['coverage','turnCosts']);
   requireThat(p.schema === 'aimf-usage/1' && typeof p.generatedAt === 'string' && !Number.isNaN(Date.parse(p.generatedAt)), 'Payload: invalid version/time');
   try { new Intl.DateTimeFormat('en', { timeZone: p.tz }).format(); } catch { fail('Payload: invalid timezone'); }
   const date = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0,10) === d;
@@ -731,6 +885,23 @@ export function validatePayload(p, { home = os.homedir() } = {}) {
       if (model) requireThat(p.sources.some(s => s.id === c.source) && p.days.some(d => d.r.some(r => r[0] === c.modelIdx && r[9] === null)), 'Coverage: unpriced model has no unknown-cost usage');
       const key = `${c.code}:${c.source}:${c.modelIdx}`;
       requireThat(!seen.has(key), 'Coverage: duplicate note'); seen.add(key);
+    }
+  }
+  if (p.turnCosts !== undefined) {
+    requireThat(Array.isArray(p.turnCosts), 'TurnCosts: expected array');
+    const seen = new Set();
+    for (const tc of p.turnCosts) {
+      keys(tc, ['aa','effort','turns','costUsd','medianUsd','first','last'], 'TurnCosts');
+      requireThat(safeAaFamily(tc.aa) && (!aaFamilies || aaFamilies.has(tc.aa)) && TURN_EFFORTS.includes(tc.effort) && isCount(tc.turns) && tc.turns > 0 && typeof tc.costUsd === 'number' && Number.isFinite(tc.costUsd) && tc.costUsd > 0 && typeof tc.medianUsd === 'number' && Number.isFinite(tc.medianUsd) && tc.medianUsd > 0 && date(tc.first) && date(tc.last) && tc.first <= tc.last, 'TurnCosts: invalid entry');
+      const k = Math.floor(tc.turns / 2) + 1;
+      const medConsistent = tc.turns === 1
+        ? Math.abs(tc.medianUsd - tc.costUsd) <= 2e-9 + tc.costUsd * 1e-9
+        : tc.turns === 2
+          ? Math.abs(tc.medianUsd - tc.costUsd / 2) <= 2e-9 + tc.costUsd * 1e-9
+          : tc.medianUsd * k <= tc.costUsd + k * 2e-9 + tc.costUsd * 1e-9;
+      requireThat(medConsistent, 'TurnCosts: inconsistent median and total cost');
+      const key = `${tc.aa}::${tc.effort}`;
+      requireThat(!seen.has(key), 'TurnCosts: duplicate model/effort'); seen.add(key);
     }
   }
   const homeName = path.basename(home).toLowerCase();
@@ -1040,9 +1211,9 @@ export async function publishPayload(payload, config, configFile, options = {}) 
     return publishLocked(payload, config, configFile, { ...options, lock });
   });
 }
-function publishLocked(payload, config, configFile, { runner=spawnSync, rotate=false, ghPath, lock } = {}) {
+function publishLocked(payload, config, configFile, { runner=spawnSync, rotate=false, ghPath, lock, aaFamilies=null } = {}) {
   requireLock(lock, configFile);
-  validatePayload(payload);
+  validatePayload(payload, { aaFamilies });
   const call=(args,input) => ghCall(args,input,runner,ghPath);
   const cleanup = () => finishPendingDeletion(config, configFile, { runner, ghPath, lock });
   cleanup();
@@ -1153,7 +1324,7 @@ export async function main(args=process.argv.slice(2), { home=os.homedir(), aaFi
     const result=await collect({home,aaFile,projects,projectDenylist:config.projectDenylist,warn:message=>console.error(`Warning: ${message}`)});
     if(out)writePrivate(out,JSON.stringify(result.payload)+'\n');
     if(!quiet)console.log(summary(result.payload));
-    if(publish){const published=await publishPayload(result.payload,config,file,{runner,rotate,ghPath,lock});if(!quiet)console.log(published.uploaded?'Encrypted usage uploaded.':'Usage unchanged; upload skipped.');}
+    if(publish){const published=await publishPayload(result.payload,config,file,{runner,rotate,ghPath,lock,aaFamilies:new Set(loadPrices(home,aaFile,()=>{}).aa.map(m=>m.family))});if(!quiet)console.log(published.uploaded?'Encrypted usage uploaded.':'Usage unchanged; upload skipped.');}
   });
 }
 

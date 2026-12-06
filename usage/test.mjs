@@ -966,13 +966,142 @@ test('T3 v17 cache, codex_lean, zstd logs, token_usage_record, empty Grok turns,
   put(v17File,nullKey);
   const migRes=await collect({...options,home:h});
   assert.equal(migRes.payload.days.flatMap(d=>d.r).filter(row=>row[1]===migRes.payload.instances.findIndex(i=>i.id==='codex_lean')).reduce((n,row)=>n+row[3],0),1);
-  // Restore clean zstd log & v17 before v18 and pruned-only checks.
+  // Restore clean zstd log & v17 before v18, v19 and pruned-only checks.
   fs.writeFileSync(leanFile,zstdCompressSync(Buffer.from(turLines)),{mode:0o600});
   put(v17File,v17);
-  const v18File=path.join(h,'.t3/userdata/usage-scan-cache-v18.json');put(v18File,{...v17,version:18});
-  await assert.rejects(collect({...options,home:h}),/expected version 5 or 17/);
+  // v18 cache is supported (including 15-column Grok rows with modelCalls and Claude empty requestId).
+  const v18File=path.join(h,'.t3/userdata/usage-scan-cache-v18.json');
+  const v18={...structuredClone(v17),version:18};
+  v18.files[gfCopy].r[0]=[...v18.files[gfCopy].r[0],5];
+  put(v18File,v18);
+  const v18Res=await collect({...options,home:h});
+  assert.equal(validatePayload(v18Res.payload,{home:h}),true);
+  // Mismatched Grok v18 column 14 (modelCalls) fails closed.
+  const v18BadCalls=structuredClone(v18);v18BadCalls.files[gfCopy].r[0][14]=99;put(v18File,v18BadCalls);
+  await assert.rejects(collect({...options,home:h}),/call-count column no longer matches/);
   fs.unlinkSync(v18File);
+  // Unknown v19 cache fails closed.
+  const v19File=path.join(h,'.t3/userdata/usage-scan-cache-v19.json');put(v19File,{...v17,version:19});
+  await assert.rejects(collect({...options,home:h}),/expected version 5, 17 or 18/);
+  fs.unlinkSync(v19File);
   // An instance whose only cached file is pruned (zero live verification) still fails closed.
   fs.unlinkSync(leanFile);
   await assert.rejects(collect({...options,home:h}),/cannot verify a model against raw logs/);
+});
+
+test('per-effort personal turnCosts aggregate Claude, Codex, Antigravity and Grok turns and enforce allowlist', async () => {
+  const h=fs.mkdtempSync(path.join(dir,'turncosts-'));
+  const ts1=Date.parse('2026-11-20T15:00:00Z'), ts2=Date.parse('2026-11-21T16:00:00Z'), ts3=Date.parse('2026-11-22T17:00:00Z');
+  const grokSid='01a1ae31-ce46-7713-ab91-d321832faa74';
+  const grokFile=path.join(h,'.grok/sessions/demo/session.jsonl');
+  const claudeFile1=path.join(h,'.claude/projects/demo/a.jsonl');
+  const claudeFile2=path.join(h,'.claude/projects/demo/b.jsonl');
+  // Single Grok turn spanning two models ($2 + $4 = $6 total) must count as ONE $6 turn, NOT two $3 turns.
+  const grokLine=JSON.stringify({params:{_meta:{agentTimestampMs:ts2},update:{sessionUpdate:'turn_completed',usage:{modelUsage:{
+    'grok-4.7-build':{inputTokens:1000,cachedReadTokens:500,cacheCreationTokens:0,outputTokens:200,reasoningTokens:100,modelCalls:3,costUsdTicks:20000000000},
+    'grok-4.7-build-fast':{inputTokens:1000,cachedReadTokens:500,cacheCreationTokens:0,outputTokens:200,reasoningTokens:100,modelCalls:2,costUsdTicks:40000000000},
+  }}}}})+'\n';
+  put(grokFile,grokLine);
+  // Forked Claude transcript: b.jsonl has an EARLIER timestamp (day 1) than a.jsonl (day 2); earliest must win deterministically.
+  const cLineLater=JSON.stringify({timestamp:new Date(ts2).toISOString(),cwd:'/tmp/demo',message:{id:'msg_1',model:'claude-opus-5-5',usage:{input_tokens:100,cache_read_input_tokens:900,cache_creation_input_tokens:0,output_tokens:50}}})+'\n';
+  const cLineEarlier=JSON.stringify({timestamp:new Date(ts1).toISOString(),cwd:'/tmp/demo',message:{id:'msg_1',model:'claude-opus-5-5',usage:{input_tokens:100,cache_read_input_tokens:900,cache_creation_input_tokens:0,output_tokens:50}}})+'\n';
+  put(claudeFile1,cLineLater);put(claudeFile2,cLineEarlier);
+  put(path.join(h,'.t3/userdata/settings.json'),{providerInstances:{claudeAgent:{displayName:'Claude',driver:'claudeAgent'},grok:{displayName:'Grok',driver:'grok'},codex:{displayName:'Codex',driver:'codex'},antigravity:{displayName:'Antigravity',driver:'antigravity'}}});
+  put(path.join(h,'.t3/userdata/usage-model-rates.json'),{document:{
+    'claude-opus-5-5':{input_cost_per_token:5e-6,cache_read_input_token_cost:0.5e-6,cache_creation_input_token_cost:6.25e-6,output_cost_per_token:25e-6},
+    'gpt-6.2-astra':{input_cost_per_token:8e-6,cache_read_input_token_cost:0.4e-6,output_cost_per_token:40e-6},
+    'gemini-4-neon':{input_cost_per_token:2e-6,cache_read_input_token_cost:0.2e-6,output_cost_per_token:12e-6},
+    'gemini-4-carbon':{input_cost_per_token:2e-6,cache_read_input_token_cost:0.2e-6,output_cost_per_token:10e-6},
+  }});
+  put(path.join(h,'.t3/userdata/usage-scan-cache-v18.json'),{
+    version:18,models:['claude-opus-5-5','grok-4.7-build','grok-4.7-build-fast'],sessions:['s1',grokSid],
+    sources:{[`claude\0${path.join(h,'.claude/projects')}`]:{dir:path.join(h,'.claude/projects')},[`grok\0${path.join(h,'.grok/sessions')}`]:{dir:path.join(h,'.grok/sessions')}},
+    files:{
+      [claudeFile1]:{p:'claude',r:[[ts2,0,0,100,900,0,50,0,'msg_1:',null,0,null,null,0]]},
+      [claudeFile2]:{p:'claude',r:[[ts1,0,0,100,900,0,50,0,'msg_1:',null,0,null,null,0]]},
+      [grokFile]:{p:'grok',r:[
+        [ts2,1,1,500,500,0,200,100,`${grokSid}:t3-xai-prompt-1:${ts2}:grok-4.7-build`,2,0,null,null,0,3],
+        [ts2,2,1,500,500,0,200,100,`${grokSid}:t3-xai-prompt-1:${ts2}:grok-4.7-build-fast`,4,0,null,null,0,2],
+      ]},
+    },
+  });
+  const db=new DatabaseSync(path.join(h,'.t3/userdata/statev2.sqlite'));
+  db.exec(`PRAGMA journal_mode=WAL;
+    CREATE TABLE orchestration_v2_projection_provider_turns(provider_turn_id TEXT,provider_thread_id TEXT,run_attempt_id TEXT,thread_id TEXT,started_at TEXT,completed_at TEXT,payload_json TEXT);
+    CREATE TABLE orchestration_v2_projection_run_attempts(attempt_id TEXT,run_id TEXT,provider TEXT,provider_instance_id TEXT,payload_json TEXT);
+    CREATE TABLE orchestration_v2_projection_runs(run_id TEXT,provider TEXT,provider_instance_id TEXT,payload_json TEXT);
+    CREATE TABLE orchestration_v2_projection_provider_threads(provider_thread_id TEXT,provider_session_id TEXT,driver TEXT,provider TEXT,provider_instance_id TEXT);
+    CREATE TABLE orchestration_v2_projection_provider_sessions(provider_session_id TEXT,driver TEXT,provider TEXT,provider_instance_id TEXT);
+    CREATE TABLE projection_threads(thread_id TEXT,project_id TEXT);
+    CREATE TABLE projection_projects(project_id TEXT,workspace_root TEXT);`);
+  const insTurn=db.prepare('INSERT INTO orchestration_v2_projection_provider_turns VALUES(?,?,?,?,?,?,?)');
+  const insAtt=db.prepare('INSERT INTO orchestration_v2_projection_run_attempts VALUES(?,?,?,?,?)');
+  const insRun=db.prepare('INSERT INTO orchestration_v2_projection_runs VALUES(?,?,?,?)');
+  // 2 Opus xhigh turns ($1 and $3 -> avg $2, median $2), 1 Astra xhigh ($2), 1 Neon xhigh ($1), 1 suffixed Carbon-high with explicit option ($1),
+  // AND 1 Grok turn that ALSO has complete statev2 telemetry (verified $6 provider cost must win without double counting).
+  insRun.run('r1','claudeAgent','claudeAgent',JSON.stringify({modelSelection:{model:'claude-opus-5-5',options:[{id:'effort',value:'xhigh'}]}}));
+  insAtt.run('a1','r1','claudeAgent','claudeAgent','{}');
+  insTurn.run('t1','pt1','a1','th1',new Date(ts1).toISOString(),new Date(ts1+1000).toISOString(),JSON.stringify({turnTokenUsage:{usageScope:'main_agent',usageStatus:'complete',hasSubagents:false,inputTokens:200000,cachedInputTokens:200000,cacheCreationTokens:0,outputTokens:36000,reasoningTokens:10000}}));
+  insTurn.run('t2','pt1','a1','th1',new Date(ts2).toISOString(),new Date(ts2+1000).toISOString(),JSON.stringify({turnTokenUsage:{usageScope:'main_agent',usageStatus:'complete',hasSubagents:false,inputTokens:200000,cachedInputTokens:200000,cacheCreationTokens:0,outputTokens:116000,reasoningTokens:20000}}));
+  insRun.run('r2','codex','codex',JSON.stringify({modelSelection:{model:'gpt-6.2-astra',options:[{id:'reasoningEffort',value:'xhigh'}]}}));
+  insAtt.run('a2','r2','codex','codex','{}');
+  insTurn.run('t3','pt2','a2','th2',new Date(ts2).toISOString(),new Date(ts2+1000).toISOString(),JSON.stringify({turnTokenUsage:{usageScope:'main_agent',usageStatus:'complete',hasSubagents:false,inputTokens:0,cachedInputTokens:0,cacheCreationTokens:0,outputTokens:50000,reasoningTokens:10000}}));
+  insRun.run('r3','antigravity','antigravity',JSON.stringify({modelSelection:{model:'gemini-4-neon',options:[{id:'thought_level',value:'xhigh'}]}}));
+  insAtt.run('a3','r3','antigravity','antigravity','{}');
+  insTurn.run('t4','pt3','a3','th3',new Date(ts3).toISOString(),new Date(ts3+1000).toISOString(),JSON.stringify({turnTokenUsage:{usageScope:'main_agent',usageStatus:'complete',hasSubagents:false,inputTokens:500000,cachedInputTokens:0,cacheCreationTokens:0,outputTokens:0,reasoningTokens:0}}));
+  insRun.run('r5','antigravity','antigravity',JSON.stringify({modelSelection:{model:'gemini-4-carbon-high',options:[{id:'thought_level',value:'high'}]}}));
+  insAtt.run('a5','r5','antigravity','antigravity','{}');
+  insTurn.run('t5','pt5','a5','th5',new Date(ts3).toISOString(),new Date(ts3+1000).toISOString(),JSON.stringify({turnTokenUsage:{usageScope:'main_agent',usageStatus:'complete',hasSubagents:false,inputTokens:500000,cachedInputTokens:0,cacheCreationTokens:0,outputTokens:0,reasoningTokens:0}}));
+  insRun.run('r4','grok','grok',JSON.stringify({modelSelection:{model:'grok-4.7',options:[{id:'reasoningEffort',value:'xhigh'}]}}));
+  insAtt.run('a4','r4','grok','grok','{}');
+  insTurn.run(`provider-turn:provider:grok:native-turn:provider-instance%3Agrok%3A${grokSid}%3Aturn%3A1`,'pt4','a4','th4',new Date(ts2).toISOString(),new Date(ts2+1000).toISOString(),JSON.stringify({turnTokenUsage:{usageScope:'main_agent',usageStatus:'complete',hasSubagents:false,inputTokens:1000,cachedInputTokens:500,cacheCreationTokens:0,outputTokens:200,reasoningTokens:100}}));
+  db.close();
+  const aaFixture=path.join(h,'models.js');
+  put(aaFixture,`window.AA_DATA=${JSON.stringify({models:[
+    {family:'claude-opus-5-5',familyName:'Claude Opus 5.5',creatorSlug:'anthropic',priceInput:5,priceOutput:25},
+    {family:'gpt-6-2-astra',familyName:'GPT-6.2 Astra',creatorSlug:'openai',priceInput:8,priceOutput:40},
+    {family:'gemini-4-neon',familyName:'Gemini 4 Neon',creatorSlug:'google',priceInput:2,priceOutput:12},
+    {family:'gemini-4-carbon',familyName:'Gemini 4 Carbon',creatorSlug:'google',priceInput:2,priceOutput:10},
+    {family:'grok-4-7',familyName:'Grok 4.7',creatorSlug:'xai',priceInput:3,priceOutput:15},
+  ]})};\n`);
+  const res=await collect({home:h,aaFile:aaFixture,tz:'UTC',now:new Date(ts3)});
+  const aaFamilies=new Set(['claude-opus-5-5','gpt-6-2-astra','gemini-4-neon','gemini-4-carbon','grok-4-7']);
+  assert.equal(validatePayload(res.payload,{home:h,aaFamilies}),true);
+  // Forked Claude transcript message counted once on its EARLIEST date (2026-11-20), not later a.jsonl date (2026-11-21)
+  const opusIdx=res.payload.models.findIndex(m=>m.id==='claude-opus-5-5');
+  const opusDays=res.payload.days.filter(d=>d.r.some(r=>r[0]===opusIdx)).map(d=>d.d);
+  assert.deepEqual(opusDays,['2026-11-20']);
+  const byKey=new Map(res.payload.turnCosts.map(x=>[`${x.aa}::${x.effort}`,x]));
+  assert.equal(byKey.get('claude-opus-5-5::xhigh').turns,2);
+  assert.equal(byKey.get('claude-opus-5-5::xhigh').costUsd,4);
+  assert.equal(byKey.get('claude-opus-5-5::xhigh').medianUsd,2);
+  assert.equal(byKey.get('gpt-6-2-astra::xhigh').costUsd,2);
+  assert.equal(byKey.get('gemini-4-neon::xhigh').costUsd,1);
+  assert.equal(byKey.get('gemini-4-carbon::high').costUsd,1);
+  // Multi-model Grok turn summed into 1 turn at $6 (and not double-counted with statev2 complete usage)
+  assert.equal(byKey.get('grok-4-7::xhigh').turns,1);
+  assert.equal(byKey.get('grok-4-7::xhigh').costUsd,6);
+  assert.equal(byKey.get('grok-4-7::xhigh').medianUsd,6);
+  // Privacy, canonical AA family & mathematical aggregate consistency rejections on turnCosts
+  for (const mutate of [
+    x => { x.turnCosts[0].secret = 'nope'; },
+    x => { x.turnCosts[0].aa = '/Users/alice/foo'; },
+    x => { x.turnCosts[0].aa = 'non-catalog:opaque@id'; },
+    x => { x.turnCosts[0].effort = 'bogus'; },
+    x => { x.turnCosts[0].turns = 0; },
+    x => { x.turnCosts[0] = { ...x.turnCosts[0], turns: 1, costUsd: 1, medianUsd: 99 }; },
+    x => { x.turnCosts[0] = { ...x.turnCosts[0], turns: 1, costUsd: 1e-9, medianUsd: 1e-5 }; },
+    x => { x.turnCosts[0] = { ...x.turnCosts[0], turns: 2, costUsd: 2e-9, medianUsd: 1e-5 }; },
+    x => { x.turnCosts[0] = { ...x.turnCosts[0], turns: 3, costUsd: 1e-6, medianUsd: 6e-7 }; },
+    x => { x.turnCosts[0] = { ...x.turnCosts[0], turns: 2, costUsd: 2, medianUsd: 1.5 }; },
+    x => { x.turnCosts[0] = { ...x.turnCosts[0], turns: 3, costUsd: 1, medianUsd: 0.8 }; },
+    x => { x.turnCosts.push({ ...x.turnCosts[0] }); },
+  ]) {
+    const bad = structuredClone(res.payload);
+    mutate(bad);
+    assert.throws(() => validatePayload(bad, { home: h }));
+  }
+  const unknownCatalog = structuredClone(res.payload);
+  unknownCatalog.turnCosts[0].aa = 'unknown-family';
+  assert.throws(() => validatePayload(unknownCatalog, { home: h, aaFamilies }));
 });

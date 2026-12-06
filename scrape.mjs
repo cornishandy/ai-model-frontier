@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { refreshSubscriptions } from './scripts/refresh-subscriptions.mjs';
+import { attachT3TurnCosts } from './scripts/priors-subscriptions.mjs';
 import { buildStandalone } from './scripts/build-standalone.mjs';
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36';
@@ -94,10 +95,14 @@ if (previous && !knownState(previous.publication)) console.log('Publication base
 // Ephemeral job input, not a second persistent history store; compare only AFTER deployment.
 fs.writeFileSync(process.env.SPEED_COMPARISON_PATH || path.join(os.tmpdir(), 'aimf-speed-comparison.json'), JSON.stringify({previous:previousMissing,current:missing}));
 fs.mkdirSync(here('./data/'), { recursive: true });
+const subRefresh = await refreshSubscriptions({root:SCRIPT_ROOT, models:out.models});
+const t3Meta = attachT3TurnCosts(out.models, subRefresh.t3TurnCosts, previous);
+if (t3Meta) {
+  out.t3CostMeta = t3Meta;
+  console.log(`T3 Code cost per turn: ${t3Meta.matched} models${t3Meta.date ? ` (${t3Meta.date})` : ''}${t3Meta.stale ? ' (carried forward)' : ''}.`);
+}
 fs.writeFileSync(here('./data/models.json'), JSON.stringify(out));
 fs.writeFileSync(here('./data/models.js'), `window.AA_DATA = ${JSON.stringify(out)};\n`);
-
-await refreshSubscriptions({root:SCRIPT_ROOT, models:out.models});
 
 // Self-contained copy: index.html with the scraper and data inlined via the shared bundler
 // (scripts/build-standalone.mjs), preserving VM-slice compatibility for host tests.
@@ -125,4 +130,4 @@ if (typeof buildStandalone === 'function') {
 console.log('Wrote "AI Model Frontier.html" (standalone, data inlined).');
 
 const live = out.models.filter((m) => !m.deprecated);
-console.log(`Saved ${out.models.length} models (${live.length} current). With cost per task: ${live.filter((m) => m.costPerTask != null).length}, with speed: ${live.filter((m) => m.outputSpeed != null).length}.`);
+console.log(`Saved ${out.models.length} models (${live.length} current). With cost per task: ${live.filter((m) => m.costPerTask != null).length}, with T3 $/turn: ${live.filter((m) => m.t3CostPerTurn != null).length}, with speed: ${live.filter((m) => m.outputSpeed != null).length}.`);

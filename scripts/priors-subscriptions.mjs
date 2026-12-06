@@ -1131,6 +1131,251 @@ function validateOutputSlice(slice) {
   }
 }
 
+const AA_MODEL_URL_RE = /^https:\/\/artificialanalysis\.ai\/models\/([a-z0-9][a-z0-9._-]*)\/?$/i;
+const T3_EFFORT_MAP = Object.freeze({
+  minimal: 'minimal',
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+  xhigh: 'xhigh',
+  max: 'max',
+  none: 'non-reasoning',
+  'non-reasoning': 'non-reasoning',
+  default: 'default',
+  adaptive: 'default',
+});
+
+/**
+ * Decode Priors' `t3-cost-per-turn` benchmark (real T3 Code average API cost per turn by model and effort)
+ * from the same packed=2 snapshot already fetched for subscription ratios.
+ * Returns null if the benchmark is absent or yields no valid rows.
+ */
+export function parsePriorsT3TurnCosts(payload, { planPrices = null } = {}) {
+  const snapshot = isPlainObject(payload?.snapshot) ? payload.snapshot : payload;
+  if (!isPlainObject(snapshot) || !isPlainObject(snapshot.packed)) return null;
+
+  let columns;
+  try {
+    columns = decodePackedColumns(snapshot.packed);
+  } catch {
+    return null;
+  }
+
+  const { benchmarks, variants, urls, b, v, u, value } = snapshot.packed;
+  const benchIdx = benchmarks.indexOf('t3-cost-per-turn');
+  if (benchIdx < 0) return null;
+
+  const benchMeta = Array.isArray(snapshot.benchmarks)
+    ? snapshot.benchmarks.find((bm) => bm?.id === 't3-cost-per-turn')
+    : null;
+  const benchmarkUrl = safeHttpUrl(benchMeta?.url) || PRIORS_SOURCE_URL;
+
+  const variantMeta = new Map();
+  const variantsByModel = new Map();
+  if (Array.isArray(snapshot.variants)) {
+    for (const vr of snapshot.variants) {
+      if (!isPlainObject(vr) || typeof vr.id !== 'string') continue;
+      variantMeta.set(vr.id, vr);
+      if (typeof vr.modelId === 'string') {
+        let list = variantsByModel.get(vr.modelId);
+        if (!list) { list = []; variantsByModel.set(vr.modelId, list); }
+        list.push(vr);
+      }
+    }
+  }
+
+  const planPriceFamByModel = new Map();
+  if (isPlainObject(planPrices) && Array.isArray(planPrices.models)) {
+    for (const pm of planPrices.models) {
+      if (!isPlainObject(pm) || typeof pm.id !== 'string') continue;
+      if (Array.isArray(pm.aa) && pm.aa.length) {
+        const bases = new Set();
+        for (const slug of pm.aa) {
+          if (typeof slug !== 'string' || !slug.trim()) continue;
+          const base = normalizeFamilySlug(slug.trim().replace(EFFORT_SUFFIX_RE, ''));
+          if (isSafeId(base)) bases.add(base);
+        }
+        if (bases.size === 1) planPriceFamByModel.set(pm.id, [...bases][0]);
+      } else if (typeof pm.aaSlug === 'string' && isSafeId(pm.aaSlug)) {
+        const base = normalizeFamilySlug(pm.aaSlug.replace(EFFORT_SUFFIX_RE, ''));
+        if (isSafeId(base)) planPriceFamByModel.set(pm.id, base);
+      }
+    }
+  }
+
+  const bySlugEffort = Object.create(null);
+  const byFamilyEffort = Object.create(null);
+  let maxDate = null;
+  let sourceUrl = benchmarkUrl;
+  let rowCount = 0;
+
+  const putBest = (map, key, next) => {
+    const cur = map[key];
+    if (!cur) { map[key] = next; return; }
+    const nextDay = next.obsDay || '';
+    const curDay = cur.obsDay || '';
+    if (nextDay > curDay || (nextDay === curDay && (next.turns || 0) > (cur.turns || 0))) {
+      map[key] = next;
+    }
+  };
+
+  for (let i = 0; i < b.length; i++) {
+    if (b[i] !== benchIdx) continue;
+    const vid = variants[v[i]];
+    const usd = value[i];
+    if (typeof vid !== 'string' || !isFiniteNumber(usd) || !(usd > 0) || usd > 10000) continue;
+
+    const det = columns.details?.get(i);
+    if (isPlainObject(det) && det.priorsEstimate) continue;
+
+    const atPos = vid.indexOf('@');
+    const rawModel = atPos >= 0 ? vid.slice(0, atPos) : vid;
+    const rawEff = (atPos >= 0 ? vid.slice(atPos + 1) : 'default').toLowerCase();
+    const effort = T3_EFFORT_MAP[rawEff] || null;
+    if (!effort) continue;
+
+    const users = Number.isInteger(det?.users) && det.users > 0 ? det.users : null;
+    const turns = Number.isInteger(det?.turns) && det.turns > 0 ? det.turns : null;
+    const windowLabel = typeof det?.window === 'string' ? sanitizeNote(det.window, 40) : null;
+    const obsAt = columns.observedAt?.get(i);
+    const obsDay = typeof obsAt === 'string' && isCalendarDay(obsAt.slice(0, 10)) ? obsAt.slice(0, 10) : null;
+    if (obsDay && (!maxDate || obsDay > maxDate)) maxDate = obsDay;
+    const obsUrl = safeHttpUrl(urls[u[i]]);
+    if (obsUrl && sourceUrl === benchmarkUrl) sourceUrl = obsUrl;
+
+    const entry = {
+      usd: Number(usd.toPrecision(6)),
+      effort,
+      ...(users != null ? { users } : {}),
+      ...(turns != null ? { turns } : {}),
+      ...(windowLabel ? { window: windowLabel } : {}),
+      ...(obsDay ? { obsDay } : {}),
+    };
+
+    let recorded = false;
+    const vr = variantMeta.get(vid);
+    const sourceUrls = [
+      vr?.sourceModel?.url,
+      ...(Array.isArray(vr?.sourceModels) ? vr.sourceModels.map((sm) => sm?.url) : []),
+    ].filter((x) => typeof x === 'string');
+    for (const su of sourceUrls) {
+      const match = AA_MODEL_URL_RE.exec(su.trim());
+      if (match && isSafeId(match[1])) {
+        // Key by slug AND effort so an unsuffixed AA URL on a low-effort observation never attaches to max/high.
+        putBest(bySlugEffort, `${match[1]}::${effort}`, entry);
+        recorded = true;
+      }
+    }
+
+    const famCandidates = new Set();
+    const ppFam = planPriceFamByModel.get(rawModel);
+    if (ppFam) famCandidates.add(ppFam);
+    const resolved = resolveFamily(rawModel, variantsByModel.get(rawModel) || []);
+    if (resolved) famCandidates.add(resolved);
+    const naive = normalizeFamilySlug(rawModel);
+    if (isSafeId(naive)) famCandidates.add(naive);
+    for (const fam of famCandidates) {
+      putBest(byFamilyEffort, `${fam}::${effort}`, entry);
+      recorded = true;
+    }
+    if (recorded) rowCount++;
+  }
+
+  if (rowCount === 0) return null;
+  const benchUpdated = typeof benchMeta?.lastUpdated === 'string' && isCalendarDay(benchMeta.lastUpdated.slice(0, 10))
+    ? benchMeta.lastUpdated.slice(0, 10)
+    : null;
+  const snapDate = typeof snapshot.date === 'string' && isCalendarDay(snapshot.date.slice(0, 10))
+    ? snapshot.date.slice(0, 10)
+    : null;
+  const date = benchUpdated || maxDate || snapDate || null;
+  return { date, sourceUrl: PRIORS_SOURCE_URL, telemetryUrl: sourceUrl, count: rowCount, bySlugEffort, byFamilyEffort };
+}
+
+/**
+ * Attach public T3 Code cost-per-turn values onto AA model rows in place, carrying forward
+ * from the previous live dataset if Priors was unavailable or returned an older benchmark date.
+ */
+export function attachT3TurnCosts(models, t3TurnCosts, previous = null) {
+  if (!Array.isArray(models)) return null;
+  const famCounts = new Map();
+  for (const m of models) {
+    if (m?.family) famCounts.set(m.family, (famCounts.get(m.family) || 0) + 1);
+  }
+
+  const prevDate = isCalendarDay(previous?.t3CostMeta?.date) ? previous.t3CostMeta.date : null;
+  const nextDate = isCalendarDay(t3TurnCosts?.date) ? t3TurnCosts.date : null;
+  const hasPrevModels = Array.isArray(previous?.models) && previous.models.some((pm) => isFiniteNumber(pm?.t3CostPerTurn) && pm.t3CostPerTurn > 0);
+  // Refuse to roll back to an older (or undated) benchmark snapshot when a newer retained publication exists.
+  const canUseIncoming = !!(t3TurnCosts && (t3TurnCosts.bySlugEffort || t3TurnCosts.byFamilyEffort))
+    && !(prevDate && hasPrevModels && (!nextDate || nextDate < prevDate));
+
+  let matched = 0;
+  if (canUseIncoming) {
+    const bySlugEffort = t3TurnCosts.bySlugEffort || {};
+    const byFamEff = t3TurnCosts.byFamilyEffort || {};
+    for (const m of models) {
+      if (!m || !m.effort) continue;
+      const slugHit = (m.slug && Object.hasOwn(bySlugEffort, `${m.slug}::${m.effort}`))
+        ? bySlugEffort[`${m.slug}::${m.effort}`]
+        : null;
+      let famHit = (m.family && Object.hasOwn(byFamEff, `${m.family}::${m.effort}`))
+        ? byFamEff[`${m.family}::${m.effort}`]
+        : null;
+      if (!famHit && m.family && famCounts.get(m.family) === 1 && m.effort === 'default' && Object.hasOwn(byFamEff, `${m.family}::default`)) {
+        famHit = byFamEff[`${m.family}::default`];
+      }
+      // Prefer the newer observation date when both a direct slug match and a catalog family match exist (slug wins ties).
+      let hit = slugHit;
+      if (famHit && (!hit || ((famHit.obsDay || '') > (hit.obsDay || '')))) hit = famHit;
+      if (hit && isFiniteNumber(hit.usd) && hit.usd > 0) {
+        m.t3CostPerTurn = hit.usd;
+        if (Number.isInteger(hit.users) && hit.users > 0) m.t3CostUsers = hit.users;
+        if (Number.isInteger(hit.turns) && hit.turns > 0) m.t3CostTurns = hit.turns;
+        matched++;
+      }
+    }
+    if (matched > 0) {
+      return {
+        date: nextDate || null,
+        sourceUrl: t3TurnCosts.sourceUrl || PRIORS_SOURCE_URL,
+        matched,
+        stale: false,
+      };
+    }
+  }
+
+  // Carry forward from the previous live publication on transient Priors outage or older snapshot.
+  if (Array.isArray(previous?.models)) {
+    const prevBySlugEff = new Map();
+    const prevByFamEff = new Map();
+    for (const pm of previous.models) {
+      if (!pm || !pm.effort || !isFiniteNumber(pm.t3CostPerTurn) || !(pm.t3CostPerTurn > 0)) continue;
+      if (pm.slug) prevBySlugEff.set(`${pm.slug}::${pm.effort}`, pm);
+      if (pm.family) prevByFamEff.set(`${pm.family}::${pm.effort}`, pm);
+    }
+    for (const m of models) {
+      if (!m || !m.effort) continue;
+      const pm = (m.slug && prevBySlugEff.get(`${m.slug}::${m.effort}`)) || (m.family && prevByFamEff.get(`${m.family}::${m.effort}`)) || null;
+      if (pm) {
+        m.t3CostPerTurn = pm.t3CostPerTurn;
+        if (Number.isInteger(pm.t3CostUsers) && pm.t3CostUsers > 0) m.t3CostUsers = pm.t3CostUsers;
+        if (Number.isInteger(pm.t3CostTurns) && pm.t3CostTurns > 0) m.t3CostTurns = pm.t3CostTurns;
+        matched++;
+      }
+    }
+    if (matched > 0) {
+      return {
+        date: prevDate || null,
+        sourceUrl: previous.t3CostMeta?.sourceUrl || PRIORS_SOURCE_URL,
+        matched,
+        stale: true,
+      };
+    }
+  }
+  return null;
+}
+
 /**
  * Fetch and parse Priors live packed subscription-token-price observations.
  */
@@ -1139,6 +1384,7 @@ export async function fetchPriors({
   url = PRIORS_SNAPSHOT_URL,
   planPricesUrl = url === PRIORS_SNAPSHOT_URL ? PRIORS_PLAN_PRICES_URL : null,
   identifyPlan = sharedIdentifyPlan,
+  onT3TurnCosts = null,
   timeoutMs = 15000,
 } = {}) {
   if (typeof fetcher !== 'function') {
@@ -1184,5 +1430,13 @@ export async function fetchPriors({
     }
   }
 
-  return parsePriorsSnapshot(payload, { identifyPlan, planPrices });
+  const slice = parsePriorsSnapshot(payload, { identifyPlan, planPrices });
+  if (typeof onT3TurnCosts === 'function') {
+    try {
+      onT3TurnCosts(parsePriorsT3TurnCosts(payload, { planPrices }));
+    } catch {
+      // Secondary telemetry must never fail subscription pricing refresh.
+    }
+  }
+  return slice;
 }
