@@ -453,11 +453,10 @@ test('1. Actual Dec 2 RAP replay: immutable revision pinning, Neon Ultra20x ~$17
   assert.equal(rap.rows['supergrok_plus::grok-4-7'].sourceClass, 'scaled');
   assert.equal(rap.rows['supergrok_heavy::grok-4-7'].sourceClass, 'scaled');
 
-  // Derived/assumed proxy data is NEVER automatically 'measured'
+  // Derived/assumed proxy data stays on Lane 2 (excluded from measured frontier) while retaining weekly estimate
   assert.equal(rap.rows['supergrok::grok-4-5'].sourceClass, 'inferred');
   assert.equal(rap.rows['supergrok::grok-4-5'].lane, 2);
-  assert.equal(rap.rows['supergrok::grok-4-5'].allowanceWk, null);
-  assert.ok(rap.rows['supergrok::grok-4-5'].priceRatio > 0);
+  assert.ok(rap.rows['supergrok::grok-4-5'].allowanceWk > 40);
   assert.equal(rap.rows['claude_pro::claude-sonnet-5-5'].sourceClass, 'inferred');
   assert.equal(rap.rows['claude_pro::claude-sonnet-5-5'].lane, 2);
   assert.equal(rap.rows['google_ai_ultra_20x_us::gemini-3-8-flash'].sourceClass, 'inferred');
@@ -517,8 +516,8 @@ test('1. Actual Dec 2 RAP replay: immutable revision pinning, Neon Ultra20x ~$17
   assert.ok(!state.sources.rap.unavailable);
   const { catalog } = buildCatalogs(state);
   const proxy = catalog.allowances['google_ai_ultra_20x_us::gemini-3-8-flash'];
-  assert.equal(proxy.allowanceWk, null, 'the migrated catalog cannot relabel the same inferred sample as measured');
-  assert.ok(proxy.priceEstimate?.priceRatio > 0);
+  assert.equal(proxy.lane, 2, 'the migrated catalog cannot promote an inferred sample to Lane 1');
+  assert.ok(proxy.allowanceWk > 0);
   const mergedNeon = catalog.allowances['google_ai_ultra_20x_us::gemini-4-neon'];
   assert.equal(mergedNeon.sourceClass, 'measured');
   assert.equal(mergedNeon.lane, 1);

@@ -177,7 +177,7 @@ function jsonResponse(obj, status = 200) {
 
 // --- 1. Exact live OpenAI Pro 20x $1 API test (.06530825 / .05148270) ---
 
-test('actual OpenAI GPT-6.2 Astra & GPT-6.2 Sol Pro 20x $1 API produces .06530825 and .05148270 with no weekly quota', async () => {
+test('actual OpenAI GPT-6.2 Astra & GPT-6.2 Sol Pro 20x $1 API produces .06530825 and .05148270 as Lane 1 across Plan $, % of week, and Tasks/wk', async () => {
   const payload = buildPackedSnapshot({
     snapshotDate: '2026-12-05',
     models: [
@@ -241,15 +241,16 @@ test('actual OpenAI GPT-6.2 Astra & GPT-6.2 Sol Pro 20x $1 API produces .0653082
     ],
   });
 
-  let requestedUrl = null;
+  const requestedUrls = [];
   const slice = await fetchPriors({
     fetcher: async (url) => {
-      requestedUrl = url;
-      return jsonResponse(payload);
+      requestedUrls.push(url);
+      if (url === PRIORS_SNAPSHOT_URL) return jsonResponse(payload);
+      return new Response('', { status: 404 });
     },
   });
 
-  assert.equal(requestedUrl, PRIORS_SNAPSHOT_URL);
+  assert.equal(requestedUrls[0], PRIORS_SNAPSHOT_URL);
   // Top-level date must be observation evidence date (2026-11-27), never snapshot/fetch date (2026-12-05).
   assert.equal(slice.date, '2026-11-27');
 
@@ -301,22 +302,29 @@ test('actual OpenAI GPT-6.2 Astra & GPT-6.2 Sol Pro 20x $1 API produces .0653082
   const solPlan = PlanMath.priceTask(catalog, { family: 'gpt-6-2-sol', lab: 'openai', costPerTask: 1 }, heavy, { price: 'plan' });
   assert.equal(astraPlan.omitted, false);
   assert.equal(astraPlan.planCost.toFixed(8), '0.06530825');
-  assert.equal(astraPlan.lane, 2);
-  assert.equal(astraPlan.isEstimated, true);
+  assert.equal(astraPlan.lane, 1);
+  assert.equal(astraPlan.isEstimated, false);
+  assert.equal(astraPlan.mark, 'solid');
   assert.equal(astraPlan.dataDate, '2026-11-27');
 
   assert.equal(solPlan.omitted, false);
   assert.equal(solPlan.planCost.toFixed(8), '0.05148270');
-  assert.equal(solPlan.lane, 2);
+  assert.equal(solPlan.lane, 1);
+  assert.equal(solPlan.isEstimated, false);
+  assert.equal(solPlan.mark, 'solid');
   assert.equal(solPlan.dataDate, '2026-11-27');
 
-  // Priors row supplies NO weekly quota / % of week output.
+  // Weekly-plan Priors observations derive full weekly capacity for % of week and Tasks / week.
   const astraPct = PlanMath.priceTask(catalog, { family: 'gpt-6-2-astra', lab: 'openai', costPerTask: 1 }, heavy, { price: 'pct' });
   const solPct = PlanMath.priceTask(catalog, { family: 'gpt-6-2-sol', lab: 'openai', costPerTask: 1 }, heavy, { price: 'pct' });
-  assert.equal(astraPct.omitted, true);
-  assert.equal(astraPct.reasonCode, 'no_weekly_evidence');
-  assert.equal(solPct.omitted, true);
-  assert.equal(solPct.reasonCode, 'no_weekly_evidence');
+  assert.equal(astraPct.omitted, false);
+  assert.equal(astraPct.lane, 1);
+  assert.ok(Math.abs(astraPct.allowanceWk - 765.6) < 0.05);
+  assert.ok(Math.abs(astraPct.tasksPerWeek - 765.6) < 0.05);
+  assert.equal(solPct.omitted, false);
+  assert.equal(solPct.lane, 1);
+  assert.ok(Math.abs(solPct.allowanceWk - 971.2) < 0.05);
+  assert.ok(Math.abs(solPct.tasksPerWeek - 971.2) < 0.05);
 
   // Fee & utilization adjustment work on the Priors ratio without changing observedFee.
   const halfUseCustomFee = { ...heavy, plans: { ...heavy.plans, openai: { id: 'chatgpt_pro_20x', fee: 100 } }, use: 0.5 };
@@ -1051,4 +1059,94 @@ test('fetchPriors rejects cleanly on HTTP errors, HTML challenges, invalid JSON,
     fetchPriors({ fetcher: 'not-a-function' }),
     TypeError
   );
+});
+
+test('planPrices supplement recovers free-wrapped and assumed/median models using AA slugs without overriding snapshot rows', async () => {
+  const payload = buildPackedSnapshot({
+    models: [
+      { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra', labId: 'openai' },
+      { id: 'gemini-4-hydrogen', name: 'Gemini 4 Hydrogen', labId: 'google' },
+      { id: 'gemini-4', name: 'Gemini 4 Argon', labId: 'google' },
+      { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra', labId: 'openai' },
+    ],
+    variants: [
+      { id: 'gpt-6.2-astra@max', modelId: 'gpt-6.2-astra' },
+      { id: 'gemini-4-hydrogen@max', modelId: 'gemini-4-hydrogen' },
+      { id: 'gemini-4@max', modelId: 'gemini-4' },
+      { id: 'gpt-6.1-terra@max', modelId: 'gpt-6.1-terra' },
+    ],
+    observations: [
+      {
+        variant: 'gpt-6.2-astra@max',
+        url: 'https://developers.openai.com/codex/pricing',
+        details: {
+          plan: 'ChatGPT Pro 20x',
+          feeUsd: 200,
+          confidence: 'medium',
+          mix: STD_MIX,
+          dataDate: '2026-11-27',
+          listPrice: { cached: 0.4, input: 8, output: 40 },
+          plans: [{ plan: 'ChatGPT Pro 20x', feeUsd: 200, usdPerMtok: 0.051462904911180773, confidence: 'medium' }],
+        },
+      },
+      {
+        variant: 'gemini-4-hydrogen@max',
+        url: 'https://aistudio.google.com/docs/pricing',
+        details: {
+          plan: 'Gemini API free tier',
+          feeUsd: 0,
+          free: true,
+          paid: { plan: 'Google AI Pro (assumed same as Flash)', feeUsd: 19.99, confidence: 'medium', dataDate: '2026-11-16', sameAs: 'gemini-3.8-flash', plans: [] },
+        },
+      },
+      {
+        variant: 'gemini-4@max',
+        url: 'https://realapipricing.com',
+        details: { plan: 'Google AI Pro (assumed same as Flash)', feeUsd: 19.99, confidence: 'assumed', dataDate: '2026-11-23', sameAs: 'gemini-3.8-flash', plans: [] },
+      },
+    ],
+  });
+
+  const planPrices = {
+    date: '2026-12-05',
+    models: [
+      {
+        id: 'gpt-6.2-astra', lab: 'openai', aa: ['gpt-6-2-astra', 'gpt-6-2-astra-xhigh'],
+        plans: { 'ChatGPT Pro 20x': { feeUsd: 200, ratio: 0.999, confidence: 'low' } }, // must NOT override snapshot row
+      },
+      {
+        id: 'gemini-4-hydrogen', lab: 'google', aa: ['gemini-4-hydrogen', 'gemini-4-hydrogen-high'],
+        plans: { 'Google AI Ultra 20x': { feeUsd: 199.99, ratio: 0.02894, confidence: 'medium' } },
+      },
+      {
+        id: 'gemini-4', lab: 'google', aa: ['gemini-4-argon', 'gemini-4-argon-medium'],
+        plans: { 'Google AI Ultra 20x': { feeUsd: 199.99, ratio: 0.02894, confidence: 'assumed' } },
+      },
+      {
+        id: 'gpt-6.1-terra', lab: 'openai', aa: ['gpt-6-1-terra', 'gpt-6-1-terra-high'],
+        plans: { 'ChatGPT Pro 20x': { feeUsd: 200, ratio: 0.043587, confidence: 'estimated from the median share of gpt-6.2-astra' } },
+      },
+    ],
+  };
+
+  const slice = parsePriorsSnapshot(payload, { planPrices });
+  // Snapshot row preserved untouched
+  assert.equal(slice.rows['chatgpt_pro_20x::gpt-6-2-astra'].priceRatio, 0.06530825);
+  assert.equal(slice.rows['chatgpt_pro_20x::gpt-6-2-astra'].dataDate, '2026-11-27');
+  // Supplemented rows mapped cleanly via AA slugs with preserved dates and flags
+  assert.equal(slice.rows['google_ai_ultra_20x_us::gemini-4-hydrogen'].confidence, 'medium');
+  assert.equal(slice.rows['google_ai_ultra_20x_us::gemini-4-hydrogen'].dataDate, '2026-11-16');
+  assert.equal(slice.rows['google_ai_ultra_20x_us::gemini-4-argon'].flags.assumed, true);
+  assert.equal(slice.rows['google_ai_ultra_20x_us::gemini-4-argon'].dataDate, '2026-11-23');
+  assert.equal(slice.rows['chatgpt_pro_20x::gpt-6-1-terra'].flags.medianEstimated, true);
+
+  // Verify lanes after state merge: hydrogen=Lane 1, argon/terra=Lane 2 (with weekly allowances)
+  const unavail = async () => { throw new Error('offline'); };
+  const adapters = { ...Object.fromEntries(SOURCE_NAMES.map((k) => [k, unavail])), priors: async () => slice };
+  const { catalog } = buildCatalogs(await collectSources(newState(SEED.catalog, SEED.shares), adapters, { today: '2026-12-05' }));
+  assert.equal(catalog.allowances['google_ai_ultra_20x_us::gemini-4-hydrogen'].lane, 1);
+  assert.equal(catalog.allowances['google_ai_ultra_20x_us::gemini-4-argon'].lane, 2);
+  assert.ok(catalog.allowances['google_ai_ultra_20x_us::gemini-4-argon'].allowanceWk > 1000);
+  assert.equal(catalog.allowances['chatgpt_pro_20x::gpt-6-1-terra'].lane, 2);
+  assert.ok(catalog.allowances['chatgpt_pro_20x::gpt-6-1-terra'].allowanceWk > 1000);
 });

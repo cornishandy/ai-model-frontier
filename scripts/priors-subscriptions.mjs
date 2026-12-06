@@ -7,6 +7,7 @@
 import { identifyPlan as sharedIdentifyPlan } from './subscription-sellers.mjs';
 
 export const PRIORS_SNAPSHOT_URL = 'https://mypriors.com/api/snapshot?view=core&packed=2';
+export const PRIORS_PLAN_PRICES_URL = 'https://mypriors.com/api/plan-prices';
 export const PRIORS_SOURCE_URL = 'https://mypriors.com';
 
 const USER_AGENT = 'ai-model-frontier/1.0 (+https://github.com/cornishandy/ai-model-frontier)';
@@ -435,8 +436,10 @@ function buildRowNote({ basis, confidence, prelimInfo, halfCap, readingsInfo, le
 
 /**
  * Parse a Priors /api/snapshot?view=core&packed=2 JSON payload into a validated subscription slice.
+ * Optional `planPrices` (/api/plan-prices) supplements missing first-party rows (e.g. unified-pool
+ * models wrapped under a free API tier, or assumed/median-estimated rows) with exact AA slug mapping.
  */
-export function parsePriorsSnapshot(payload, { identifyPlan = sharedIdentifyPlan } = {}) {
+export function parsePriorsSnapshot(payload, { identifyPlan = sharedIdentifyPlan, planPrices = null } = {}) {
   if (typeof identifyPlan !== 'function') {
     throw new TypeError('identifyPlan must be a function');
   }
@@ -488,6 +491,13 @@ export function parsePriorsSnapshot(payload, { identifyPlan = sharedIdentifyPlan
 
   const rowsByKey = new Map(); // key -> { row, planInfo, sourceUrl }
   const conflictedKeys = new Set();
+  const modelDatesById = new Map(); // modelId -> latest valid evidence dataDate from snapshot
+
+  const recordModelDate = (modelId, d) => {
+    if (!modelId || !isValidDataDate(d)) return;
+    const prev = modelDatesById.get(modelId);
+    if (!prev || comparableEndDate(d) > comparableEndDate(prev)) modelDatesById.set(modelId, d);
+  };
 
   const registerRowCandidate = (key, candidate, planInfo, sourceUrl) => {
     if (conflictedKeys.has(key)) return;
@@ -554,7 +564,9 @@ export function parsePriorsSnapshot(payload, { identifyPlan = sharedIdentifyPlan
       fromFreeWrapper = true;
     }
 
-    // Reject assumed / sameAs proxies (no direct evidence for this model).
+    if (isValidDataDate(scoped.dataDate)) recordModelDate(modelId, scoped.dataDate);
+
+    // Reject assumed / sameAs proxies in the direct packed loop (handled via planPrices supplement if present).
     if (scoped.sameAs || scoped.confidence === 'assumed' || scoped.free === true) continue;
 
     // Observation evidence date is required; fetch/snapshot date is never substituted.
@@ -865,6 +877,126 @@ export function parsePriorsSnapshot(payload, { identifyPlan = sharedIdentifyPlan
     registerRowCandidate(key, row, planInfo, sourceUrl);
   }
 
+  // Optional supplement from Priors /api/plan-prices: recovers first-party models whose packed row
+  // is wrapped under a free API tier or uses sameAs/assumed/median estimates, using exact AA slugs.
+  if (isPlainObject(planPrices) && Array.isArray(planPrices.models)) {
+    const fallbackDate = isCalendarDay(planPrices.date) ? planPrices.date : null;
+    for (const pm of planPrices.models) {
+      if (!isPlainObject(pm) || typeof pm.id !== 'string' || !pm.id) continue;
+      const modelLab = normalizeModelLab(pm.lab);
+      if (!modelLab || !ALLOWED_LAB_SET.has(modelLab)) continue;
+      if (!isPlainObject(pm.plans)) continue;
+
+      let family = null;
+      if (Array.isArray(pm.aa) && pm.aa.length) {
+        const bases = new Set();
+        for (const slug of pm.aa) {
+          if (typeof slug !== 'string' || !slug.trim()) continue;
+          const base = slug.trim().toLowerCase().replace(EFFORT_SUFFIX_RE, '');
+          if (isSafeId(base)) bases.add(base);
+        }
+        if (bases.size === 1) family = [...bases][0];
+      }
+      if (!family) {
+        const modelVariants = variantsByModel.get(pm.id) || [];
+        family = resolveFamily(pm.id, modelVariants);
+      }
+      if (!family || !isSafeId(family)) continue;
+
+      const dataDate = modelDatesById.get(pm.id) || fallbackDate;
+      if (!isValidDataDate(dataDate)) continue;
+
+      const parsedReadings = Array.isArray(pm.readings) && pm.readings.length > 0
+        ? parseScopedReadings(pm.readings)
+        : null;
+
+      for (const [rawPlanName, pe] of Object.entries(pm.plans)) {
+        if (!isPlainObject(pe)) continue;
+        const fee = isFiniteNumber(pe.feeUsd) ? roundFee(pe.feeUsd) : NaN;
+        if (!isFiniteNumber(fee) || fee <= 0 || fee > MAX_FEE_USD) continue;
+        const rawRatio = pe.ratio;
+        if (!isFiniteNumber(rawRatio) || rawRatio < MIN_PRICE_RATIO || rawRatio > MAX_PRICE_RATIO) continue;
+        const priceRatio = roundRatio(rawRatio);
+
+        const planInfo = identifyFirstPartyPlan(rawPlanName, null, identifyPlan);
+        if (!planInfo || planInfo.lab !== modelLab) continue;
+
+        const key = `${planInfo.id}::${family}`;
+        if (rowsByKey.has(key) || conflictedKeys.has(key)) continue;
+
+        const rawConf = typeof pe.confidence === 'string' ? pe.confidence.trim() : '';
+        let confidence = null;
+        let assumed = false;
+        let medianEstimated = false;
+        if (VALID_CONFIDENCES.has(rawConf)) {
+          confidence = rawConf;
+        } else if (rawConf === 'assumed') {
+          confidence = 'low';
+          assumed = true;
+        } else if (/^estimated\b/i.test(rawConf)) {
+          confidence = 'low';
+          medianEstimated = true;
+        } else {
+          continue;
+        }
+
+        const prelimInfo = extractPreliminary(pe.preliminary);
+        let ownPriceRatio = null;
+        if (parsedReadings && !parsedReadings.invalid && parsedReadings.shared && parsedReadings.own) {
+          if (Math.abs(parsedReadings.shared.ratio - rawRatio) / rawRatio <= RATIO_MATCH_TOL &&
+              parsedReadings.own.ratio >= parsedReadings.shared.ratio - 1e-9 &&
+              parsedReadings.own.ratio <= MAX_OWN_PRICE_RATIO) {
+            ownPriceRatio = roundRatio(parsedReadings.own.ratio);
+          }
+        }
+
+        const flags = {
+          preliminary: confidence === 'preliminary' || (!!prelimInfo && !prelimInfo.promotion),
+          extrapolated: !!prelimInfo?.extrapolated,
+          promotion: !!prelimInfo?.promotion,
+          halfCap: false,
+          legacy: planInfo.legacy,
+          listOnly: false,
+          hasExplicitReadings: ownPriceRatio != null,
+          ...(assumed ? { assumed: true } : {}),
+          ...(medianEstimated ? { medianEstimated: true } : {}),
+        };
+
+        const note = sanitizeNote(
+          assumed
+            ? `Unified-pool parity on ${planInfo.name} (assumed from sibling model via Priors).`
+            : medianEstimated
+              ? `Priors plan-price ratio (${rawConf}).`
+              : `Priors plan-price ratio (${confidence} confidence).`,
+          400
+        );
+
+        const row = {
+          planId: planInfo.id,
+          lab: planInfo.lab,
+          family,
+          priceRatio,
+          observedFee: fee,
+          ...(ownPriceRatio != null ? { ownPriceRatio } : {}),
+          confidence,
+          dataDate,
+          flags,
+          evidence: {
+            source: 'priors',
+            mirrorUrl: PRIORS_SOURCE_URL,
+            sourceUrl: PRIORS_PLAN_PRICES_URL,
+            note,
+            modelId: pm.id,
+            modelLab,
+            planName: planInfo.rawName,
+            basis: 'plan_prices_ratio',
+          },
+        };
+        registerRowCandidate(key, row, planInfo, PRIORS_PLAN_PRICES_URL);
+      }
+    }
+  }
+
   // Finalize surviving rows and derive plan metadata strictly from surviving rows.
   const rows = {};
   const planMetaTracker = new Map();
@@ -1005,6 +1137,7 @@ function validateOutputSlice(slice) {
 export async function fetchPriors({
   fetcher = fetch,
   url = PRIORS_SNAPSHOT_URL,
+  planPricesUrl = url === PRIORS_SNAPSHOT_URL ? PRIORS_PLAN_PRICES_URL : null,
   identifyPlan = sharedIdentifyPlan,
   timeoutMs = 15000,
 } = {}) {
@@ -1033,5 +1166,23 @@ export async function fetchPriors({
     throw new Error('Priors snapshot returned non-JSON payload', { cause: err });
   }
 
-  return parsePriorsSnapshot(payload, { identifyPlan });
+  let planPrices = null;
+  const safePlanPricesUrl = planPricesUrl ? safeHttpUrl(planPricesUrl) : null;
+  if (safePlanPricesUrl) {
+    try {
+      const ppRes = await fetcher(safePlanPricesUrl, {
+        cache: 'no-store',
+        headers: { accept: 'application/json', 'user-agent': USER_AGENT },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (ppRes && ppRes.ok) {
+        const ppJson = JSON.parse(await ppRes.text());
+        if (isPlainObject(ppJson) && Array.isArray(ppJson.models)) planPrices = ppJson;
+      }
+    } catch {
+      // Optional supplement: never fail the Priors snapshot on a secondary endpoint error.
+    }
+  }
+
+  return parsePriorsSnapshot(payload, { identifyPlan, planPrices });
 }

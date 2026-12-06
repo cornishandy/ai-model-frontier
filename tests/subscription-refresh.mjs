@@ -32,21 +32,42 @@ const legacy = {
   'plan-shares.js':'window.PLAN_SHARES = '+JSON.stringify(seed.shares)+';'
 };
 
-test('dated estimate prices a task; no inferred weekly capacity, altered fee and usage scale once',async () => {
-  const state = await collectSources(initial(),initialFeeds(),options);
+test('credible Priors observation becomes Lane 1 across Plan $, % of week and Tasks/wk; preliminary/low stays Lane 2 and non-weekly withholds weekly',async () => {
+  const prelimObs = {planId:pro,lab:'openai',family:'gpt-6-1-terra',priceRatio:.043587,observedFee:200,
+    confidence:'low',dataDate,flags:{medianEstimated:true},evidence:{sourceUrl:'https://mypriors.com'}};
+  const monthlyPlan = {id:'openai_monthly_only',lab:'openai',name:'OpenAI Monthly',short:'Monthly',fee:50,period:'month'};
+  const monthlyObs = {planId:monthlyPlan.id,lab:'openai',family,priceRatio:.1,observedFee:50,
+    confidence:'medium',dataDate,evidence:{sourceUrl:'https://mypriors.com'}};
+  const feeds = adapters({
+    priors: async () => feed({[pro]:plan,[monthlyPlan.id]:monthlyPlan},{[key]:observation,[pro+'::gpt-6-1-terra']:prelimObs,[monthlyPlan.id+'::'+family]:monthlyObs}),
+    openai: async () => feed({[pro]:plan,[monthlyPlan.id]:monthlyPlan}),
+  });
+  const state = await collectSources(initial(),feeds,options);
   const {catalog,shares}=buildCatalogs(state);
   const profile=pm.getExampleProfile(catalog,'heavy');
   const result=price(catalog,profile,'plan');
-  assert.equal(result.planCost,observation.priceRatio);
+  assert.ok(Math.abs(result.planCost - observation.priceRatio) < 1e-12);
   assert.equal(result.dataDate,dataDate);
-  assert.equal(result.lane,2);
-  assert.equal(price(catalog,profile,'pct').reasonCode,'no_weekly_evidence');
-  assert.equal(price(catalog,profile,'plan',{requireWeekly:true}).reasonCode,'no_weekly_evidence');
+  assert.equal(result.lane,1);
+  assert.equal(result.mark,'solid');
+  const pctRes = price(catalog,profile,'pct');
+  assert.equal(pctRes.omitted,false);
+  assert.equal(pctRes.lane,1);
+  assert.ok(Math.abs(pctRes.allowanceWk - (200 / (4 * observation.priceRatio))) < 1e-6);
+  assert.equal(price(catalog,profile,'plan',{requireWeekly:true}).omitted,false);
   profile.plans.openai.fee=100; profile.use=.25;
-  assert.equal(price(catalog,profile,'plan').val,2*observation.priceRatio);
-  profile.estimate=false; assert.equal(price(catalog,profile,'plan').reasonCode,'estimates_off');
+  assert.ok(Math.abs(price(catalog,profile,'plan').val - 2*observation.priceRatio) < 1e-12);
+  // Preliminary / low-confidence Priors row stays Lane 2 and hides when estimates are off.
+  const estProf = pm.getExampleProfile(catalog,'heavy');
+  assert.equal(pm.priceTask(catalog,{family:'gpt-6-1-terra',lab:'openai',costPerTask:1},estProf,{price:'plan'}).lane,2);
+  estProf.estimate=false;
+  assert.equal(pm.priceTask(catalog,{family:'gpt-6-1-terra',lab:'openai',costPerTask:1},estProf,{price:'plan'}).reasonCode,'estimates_off');
+  // Non-weekly plan withholds % of week and Tasks/wk.
+  const mProf = {...pm.getExampleProfile(catalog,'heavy'), plans:{...pm.getExampleProfile(catalog,'heavy').plans, openai:{id:monthlyPlan.id,fee:null}}};
+  assert.equal(price(catalog,mProf,'pct').reasonCode,'no_weekly_evidence');
+  assert.equal(price(catalog,mProf,'plan',{requireWeekly:true}).reasonCode,'no_weekly_evidence');
   const r=shares.rows.find(r=>r[0]===plan.name && r[1]===family);
-  assert.equal(r[2]/r[3],observation.priceRatio);
+  assert.ok(Math.abs(r[2]/r[3] - observation.priceRatio) < 1e-12);
   assert.equal(shares.refreshId,catalog.refresh.id);
 });
 

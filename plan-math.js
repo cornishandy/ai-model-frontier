@@ -267,23 +267,26 @@
       return {mode, omitted:true, status:'missing_fee', reasonCode:'missing_fee', shortReason:'Monthly fee unknown',
         reason:'No confirmed or custom monthly fee for ' + plan.name, val:null, apiCost, plan, comparable:false};
     }
-    if (estimate && mode === 'plan' && !opts.requireWeekly && allowEstimates) {
+    if (!weeklyAvailable && estimate && mode === 'plan' && !opts.requireWeekly) {
+      const estLane = estimate.lane === 1 ? 1 : 2;
+      if (estLane === 2 && !allowEstimates) {
+        return {mode, omitted:true, status:'estimates_off', reasonCode:'estimates_off',
+          shortReason:'Estimates off', reason:'Plan-price estimates are hidden',
+          val:null, apiCost, plan, lane:null, comparable:false, poolKey:null, weeklyPoolKey:null};
+      }
       const own = profile?.fableCap === 'own' && /^claude-fable(?:-|$)/.test(model.family);
       const ratio = own ? estimate.ownPriceRatio : estimate.priceRatio;
-      if (own && !Number.isFinite(ratio) && !weeklyAvailable) {
+      if (own && !Number.isFinite(ratio)) {
         return {mode, omitted:true, status:'missing_scoped_price', reasonCode:'missing_scoped_price',
           shortReason:'Fable-only price unavailable', reason:'Only the shared-plan price is documented for ' + plan.name,
           val:null, apiCost, plan, lane:null, comparable:false, poolKey:null, weeklyPoolKey:null};
       }
       if (ratio > 0 && Number.isFinite(ratio) && estimate.observedFee > 0) {
-        // Obtain capacity only from a separate weekly observation. A dollar ratio
-        // can price the task even when no quota meter has ever been observed.
-        const weekly = weeklyAvailable ? priceTask(catalog, model, profile, {...opts, price:'pct', requireWeekly:true}) : null;
         const planCost = apiCost * ratio * (fee / estimate.observedFee) / use;
-        return {...(weekly && !weekly.omitted ? weekly : {}), mode, omitted:false, status:'ok', reasonCode:'ok',
-          val:planCost, apiCost, planCost, plan, fee, use, lane:2, isLane2:true, isEstimated:true, comparable:true,
-          mark:'bead_ring', poolKey:'plan_usd|' + basis, poolLabel:weekly?.poolLabel || plan.name,
-          weeklyPoolKey:weekly?.weeklyPoolKey || null, sourceClass:'price_ratio', sourceLabel:estimate.source === 'rap' ? 'Real API Pricing plan-price estimate' : 'Priors plan-price estimate',
+        return {mode, omitted:false, status:'ok', reasonCode:'ok',
+          val:planCost, apiCost, planCost, plan, fee, use, lane:estLane, isLane2:estLane === 2, isEstimated:estLane === 2, comparable:true,
+          mark:estLane === 2 ? 'bead_ring' : 'solid', poolKey:'plan_usd|' + basis, poolLabel:plan.name,
+          weeklyPoolKey:null, sourceClass:'price_ratio', sourceLabel:estimate.source === 'rap' ? 'Real API Pricing plan-price' : 'Priors plan-price',
           confidence:estimate.confidence, dataDate:estimate.dataDate, evidence:estimate.evidence,
           note:estimate.evidence?.note, staleSince:estimate.staleSince || null};
       }
@@ -382,7 +385,7 @@
       isEstimated: row.lane === 2,
       mark: row.lane === 2 ? 'bead_ring' : 'solid',
       sourceClass: row.sourceClass,
-      sourceLabel: formatSourceLabel(row.sourceClass),
+      sourceLabel: formatSourceLabel(row.sourceClass, row),
       confidence: row.confidence,
       dataDate: row.dataDate,
       staleSince: row.staleSince || null,
@@ -392,14 +395,16 @@
     };
   }
 
-  function formatSourceLabel(sc) {
-    return {
+  function formatSourceLabel(sc, row = null) {
+    const base = {
       measured: 'Measured',
       measured_raw: 'Measured (raw sample)',
       scaled: 'Scaled from plan tier',
       measured_low: 'Direct (low conf., ≈)',
       predecessor: 'Estimated from similar model (≈)',
+      inferred: 'Inferred estimate (≈)',
     }[sc] || sc;
+    return row?.evidence?.source === 'priors' ? `${base} · Priors` : base;
   }
 
   function formatPoolLabel(plan, meterKind, hasSubCap, fableCapMode) {

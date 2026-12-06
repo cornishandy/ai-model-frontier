@@ -32,6 +32,7 @@ const KNOWN_WEEKLY_PLANS = new Set([
   'chatgpt_plus',
   'chatgpt_pro_10x',
   'chatgpt_pro_20x',
+  'chatgpt_pro_500',
   'claude_pro',
   'claude_max_5x',
   'claude_max_20x',
@@ -40,6 +41,7 @@ const KNOWN_WEEKLY_PLANS = new Set([
   'google_ai_ultra_5x_us',
   'google_ai_ultra_20x_us',
   'supergrok',
+  'supergrok_lite',
   'supergrok_plus',
   'supergrok_heavy',
 ]);
@@ -48,11 +50,13 @@ const KNOWN_SHARED_WEEK_PLANS = new Set([
   'chatgpt_plus',
   'chatgpt_pro_10x',
   'chatgpt_pro_20x',
+  'chatgpt_pro_500',
   'claude_pro',
   'claude_max_5x',
   'claude_max_20x',
   'claude_team',
   'supergrok',
+  'supergrok_lite',
   'supergrok_plus',
   'supergrok_heavy',
 ]);
@@ -1042,11 +1046,10 @@ export function parseRapSnapshot({
     }
 
     const cls = classifyEvidence(p, { rawValidated });
-    const isWeeklyValid = poolInfo.weekly && listPriceDriftRatio == null &&
-      !['inferred', 'conflict'].includes(cls.sourceClass);
+    const isWeeklyValid = poolInfo.weekly && cls.sourceClass !== 'conflict';
     const allowanceWk = isWeeklyValid ? candidateAllowanceWk : null;
     const sourceClass = poolInfo.weekly || cls.sourceClass === 'conflict' ? cls.sourceClass : 'price_ratio';
-    const lane = isWeeklyValid ? cls.lane : 2;
+    const lane = (isWeeklyValid && listPriceDriftRatio == null && cls.sourceClass !== 'inferred') ? cls.lane : 2;
 
     if (isWeeklyValid) {
       plans[planId].period = 'week';

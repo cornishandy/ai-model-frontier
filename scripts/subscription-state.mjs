@@ -1,6 +1,7 @@
 // The live Pages deployment is the durable predecessor. Each deployment carries
 // the source observations needed by the next ephemeral runner.
 import { createHash } from 'node:crypto';
+import { FAMILY_POOL, SUB_CAPS } from './build-allowances.mjs';
 
 export const SITE = 'https://cornishandy.github.io/ai-model-frontier/';
 export const SOURCE_NAMES = ['rap', 'priors', 'openai', 'anthropic', 'google', 'xai'];
@@ -168,6 +169,126 @@ function staleRecord(record, source) {
   return staleSince ? {...record, staleSince} : {...record};
 }
 
+function resolvePriorsWeeklyMeta(plan, family, lab) {
+  if (plan?.period && plan.period !== 'week') return null;
+  const weeks = positive(plan?.weeks) ? plan.weeks : 4;
+  let pool = null;
+  if (lab === 'google') {
+    if (Object.hasOwn(FAMILY_POOL, family)) pool = FAMILY_POOL[family];
+    else if (/(?:flash|hydrogen)/i.test(family)) pool = 'google_fast_pool';
+    else if (/argon/i.test(family)) pool = 'google_argon_pool';
+    else pool = 'google_pro_pool';
+  } else if (plan?.pool && !['unknown_pool', 'unclassified_pool'].includes(plan.pool)) {
+    pool = plan.pool;
+  } else if (lab === 'xai' && /^x[_-]/.test(plan?.id || '')) {
+    pool = 'x_subscription_shared_week';
+  } else if (labs.includes(lab)) {
+    pool = 'shared_week';
+  }
+  return pool ? { period: 'week', weeks, pool } : null;
+}
+
+function promotePriorsRow(row, plan) {
+  const f = row.flags || {};
+  const isEstimateOnly = Boolean(
+    f.preliminary ||
+    f.extrapolated ||
+    f.assumed ||
+    f.medianEstimated ||
+    !['high', 'medium'].includes(row.confidence)
+  );
+  const lane = isEstimateOnly ? 2 : 1;
+  const sourceClass = isEstimateOnly
+    ? (f.assumed || f.medianEstimated ? 'predecessor' : 'measured_low')
+    : (row.confidence === 'high' || f.hasExplicitReadings ? 'measured' : 'scaled');
+
+  let subCap = 1;
+  let subCapLabel = null;
+  let subCapNote = null;
+  const knownCap = Object.hasOwn(SUB_CAPS, row.family) && SUB_CAPS[row.family].plans.includes(row.planId)
+    ? SUB_CAPS[row.family]
+    : null;
+  if (positive(row.ownPriceRatio) && row.ownPriceRatio > row.priceRatio * 1.01) {
+    const rawCap = row.priceRatio / row.ownPriceRatio;
+    subCap = Math.abs(rawCap - 0.5) < 0.02 ? 0.5 : Number(rawCap.toFixed(4));
+    subCapLabel = knownCap?.label || `${Math.round(subCap * 100)}% cap`;
+    subCapNote = knownCap?.note || row.evidence?.readings?.own?.note || null;
+  } else if (f.halfCap) {
+    subCap = 0.5;
+    subCapLabel = knownCap?.label || '50% cap';
+    subCapNote = knownCap?.note || null;
+  }
+
+  const weeklyMeta = resolvePriorsWeeklyMeta(plan, row.family, row.lab);
+  if (!weeklyMeta) {
+    return {
+      planId: row.planId,
+      family: row.family,
+      lab: row.lab,
+      status: 'active',
+      priceEstimate: { ...row, lane },
+    };
+  }
+
+  const allowanceWk = row.observedFee / (weeklyMeta.weeks * row.priceRatio);
+  if (plan) {
+    if (!plan.period) plan.period = weeklyMeta.period;
+    if (!positive(plan.weeks)) plan.weeks = weeklyMeta.weeks;
+    if (!plan.pool && row.lab !== 'google') plan.pool = weeklyMeta.pool;
+  }
+
+  return {
+    planId: row.planId,
+    family: row.family,
+    lab: row.lab,
+    allowanceWk,
+    period: weeklyMeta.period,
+    weeks: weeklyMeta.weeks,
+    pool: weeklyMeta.pool,
+    subCap,
+    subCapLabel,
+    subCapNote,
+    status: 'active',
+    expiresAt: null,
+    reasonCode: 'ok',
+    sourceClass,
+    lane,
+    confidence: row.confidence,
+    dataDate: row.dataDate,
+    ...(row.staleSince ? { staleSince: row.staleSince } : {}),
+    evidence: {
+      ...row.evidence,
+      source: 'priors',
+      observedFee: row.observedFee,
+      priceRatio: row.priceRatio,
+      ...(positive(row.ownPriceRatio) ? { ownPriceRatio: row.ownPriceRatio } : {}),
+    },
+  };
+}
+
+function shouldPriorsWin(existing, promoted) {
+  if (!existing) return true;
+  if (['expired', 'retired', 'withdrawn'].includes(existing.status)) return false;
+  if (existing.sourceClass === 'conflict') {
+    return promoted.lane === 1 && endDate(promoted.dataDate) > endDate(existing.dataDate);
+  }
+  const existingHasWk = positive(existing.allowanceWk) && existing.period === 'week';
+  const promotedHasWk = positive(promoted.allowanceWk) && promoted.period === 'week';
+  if (!existingHasWk && promotedHasWk) return true;
+  if (existingHasWk && !promotedHasWk) return false;
+  const sameMeasurement = existingHasWk && promotedHasWk &&
+    Math.abs(existing.allowanceWk - promoted.allowanceWk) <= 0.005 * Math.max(existing.allowanceWk, promoted.allowanceWk);
+  // If Priors mirrors the exact same underlying RAP number (same measurement within 0.5%),
+  // keep RAP's primary classification and provenance rather than relabeling or laundering it.
+  if (sameMeasurement && (existing.lane === 1 || endDate(promoted.dataDate) <= endDate(existing.dataDate))) {
+    return false;
+  }
+  if (existing.lane === 1 && promoted.lane !== 1) return false;
+  if (promoted.lane === 1 && existing.lane !== 1) return true;
+  // Same lane: strictly newer observation wins; on ties RAP direct evidence retains precedence.
+  return endDate(promoted.dataDate) > endDate(existing.dataDate);
+}
+
 function chooseCapacity(old, next) {
   const ended = status => ['expired','retired','withdrawn'].includes(status);
   if (!old || ended(next.status)) return next;
@@ -242,10 +363,12 @@ export function buildCatalogs(state) {
     const row = staleRecord(record, sources.priors);
     const existing = catalog.allowances[key];
     if (['expired','retired','withdrawn'].includes(existing?.status)) continue;
-    if (existing?.priceEstimate || (existing && positive(existing.allowanceWk) && existing.lane === 1)) continue;
     if (!(positive(row.priceRatio) && positive(row.observedFee))) continue;
-    catalog.allowances[key] = {...existing, planId:row.planId, family:row.family, lab:row.lab,
-      status:'active', priceEstimate:row};
+    const plan = catalog.plans[row.planId];
+    const promoted = promotePriorsRow(row, plan);
+    if (shouldPriorsWin(existing, promoted)) {
+      catalog.allowances[key] = promoted;
+    }
   }
   // Seller withdrawal ends eligibility even if an empirical feed keeps its last
   // price or allowance. Keep other models on the same subscription usable.
@@ -291,7 +414,8 @@ export function buildCatalogs(state) {
     const e = r.priceEstimate;
     const ratio = e ? e.priceRatio * p.fee / e.observedFee :
       positive(r.allowanceWk) && r.period === 'week' ? p.fee / ((r.weeks || 4) * r.allowanceWk) : null;
-    if (positive(ratio)) legacy.set(key,[p.name,r.family,ratio,1,e?.confidence || r.confidence,e?.dataDate || r.dataDate,e && e.source !== 'rap' ? 'Priors' : 'Real API Pricing']);
+    const fromPriors = e ? e.source !== 'rap' : r.evidence?.source === 'priors';
+    if (positive(ratio)) legacy.set(key,[p.name,r.family,ratio,1,e?.confidence || r.confidence,e?.dataDate || r.dataDate,fromPriors ? 'Priors' : 'Real API Pricing']);
   }
   const shares = {...priorShares, snapshot:catalog.catalogDate,refreshId:id,plans,
     rows:[...legacy.values()].filter(r => Object.hasOwn(plans,r[0]))};
