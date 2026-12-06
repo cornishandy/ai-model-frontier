@@ -1304,7 +1304,40 @@ export function summary(payload) {
   lines.push(`Unpriced models: ${unknown.join(', ')||'none'}`,`Distinct sessions: ${payload.sessions.count}`);
   return lines.join('\n');
 }
-export async function main(args=process.argv.slice(2), { home=os.homedir(), aaFile=path.join(here,'../data/models.js'), runner=spawnSync, ghPath }={}) {
+const LIVE_AA_URL = `${SITE}data/models.js`;
+const AA_CACHE_TTL_MS = 30 * 60 * 1000;
+
+export async function resolveLiveAaFile(home, fallbackFile, { fetcher = fetch, now = Date.now(), configFile = configDestination(home) } = {}) {
+  const cacheFile = guardDestination(path.join(path.dirname(configFile), 'aa-models.js'), { config: true });
+  const stat = lstat(cacheFile);
+  if (stat?.isFile() && !stat.isSymbolicLink() && now - stat.mtimeMs < AA_CACHE_TTL_MS) return cacheFile;
+  try {
+    const res = await fetcher(LIVE_AA_URL, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+    if (res?.ok) {
+      const text = await res.text();
+      const match = /^\s*window\.AA_DATA\s*=\s*([\s\S]*?);?\s*$/.exec(text);
+      if (match) {
+        const parsed = JSON.parse(match[1]);
+        if (Array.isArray(parsed?.models) && parsed.models.length > 0 && parsed.models.every(m => safeAaFamily(m?.family))) {
+          const slim = {
+            models: parsed.models.map(m => ({
+              family: m.family,
+              ...(typeof m.familyName === 'string' && safeLabel(m.familyName) ? { familyName: m.familyName } : {}),
+              ...(typeof m.creatorSlug === 'string' && safeId(m.creatorSlug) ? { creatorSlug: m.creatorSlug } : {}),
+              ...(isCost(m.priceInput) ? { priceInput: m.priceInput } : {}),
+              ...(isCost(m.priceOutput) ? { priceOutput: m.priceOutput } : {}),
+            })),
+          };
+          writePrivate(cacheFile, `window.AA_DATA = ${JSON.stringify(slim)};\n`);
+          return cacheFile;
+        }
+      }
+    }
+  } catch { /* Offline or unreadable: fall back to cached copy or local repo seed. */ }
+  return stat?.isFile() && !stat.isSymbolicLink() ? cacheFile : fallbackFile;
+}
+
+export async function main(args=process.argv.slice(2), { home=os.homedir(), aaFile, runner=spawnSync, ghPath, fetcher=fetch }={}) {
   let out=null,publish=false,link=false,rotate=false,projects=false,quiet=false,recover=false;
   for(let i=0;i<args.length;i++)switch(args[i]){case '--out':requireThat(args[i+1]&&!args[i+1].startsWith('--'),'--out requires a filename');out=path.resolve(args[++i]);break;case '--publish':publish=true;break;case '--link':link=true;break;case '--rotate':rotate=true;publish=true;break;case '--recover':recover=true;break;case '--projects':projects=true;break;case '--no-projects':projects=false;break;case '--quiet':quiet=true;break;case '--help':console.log('Usage: node usage/collect.mjs [--out file.local.json] [--publish | --rotate | --recover | --link] [--projects] [--quiet]\nDefault is local-only with project names off. --recover only retries pending revocation. --rotate publishes to a new gist and deletes the old one. --link deliberately prints a password-equivalent unlock link.');return;default:fail('Unknown command-line option');}
   requireThat(!(publish && link),'Use --link separately from --publish or --rotate; publishing never prints an unlock link');
@@ -1321,10 +1354,11 @@ export async function main(args=process.argv.slice(2), { home=os.homedir(), aaFi
     if (publish || recover) finishPendingDeletion(config,file,{runner,ghPath,lock});
     if (recover) { if (!quiet) console.log('Pending usage cleanup complete.'); return; }
     if(link){requireThat(config.gistId,'No usage gist configured; publish after review before requesting a link');console.log(`${SITE}#usage=${config.gistId}.${config.key}`);return;}
-    const result=await collect({home,aaFile,projects,projectDenylist:config.projectDenylist,warn:message=>console.error(`Warning: ${message}`)});
+    const resolvedAaFile = aaFile ?? await resolveLiveAaFile(home, path.join(here,'../data/models.js'), { fetcher, configFile: file });
+    const result=await collect({home,aaFile:resolvedAaFile,projects,projectDenylist:config.projectDenylist,warn:message=>console.error(`Warning: ${message}`)});
     if(out)writePrivate(out,JSON.stringify(result.payload)+'\n');
     if(!quiet)console.log(summary(result.payload));
-    if(publish){const published=await publishPayload(result.payload,config,file,{runner,rotate,ghPath,lock,aaFamilies:new Set(loadPrices(home,aaFile,()=>{}).aa.map(m=>m.family))});if(!quiet)console.log(published.uploaded?'Encrypted usage uploaded.':'Usage unchanged; upload skipped.');}
+    if(publish){const published=await publishPayload(result.payload,config,file,{runner,rotate,ghPath,lock,aaFamilies:new Set(loadPrices(home,resolvedAaFile,()=>{}).aa.map(m=>m.family))});if(!quiet)console.log(published.uploaded?'Encrypted usage uploaded.':'Usage unchanged; upload skipped.');}
   });
 }
 

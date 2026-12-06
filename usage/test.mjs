@@ -8,7 +8,7 @@ import { randomBytes, createHash, createCipheriv, createDecipheriv } from 'node:
 import { spawn, spawnSync } from 'node:child_process';
 import { gzipSync, zstdCompressSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { collect, validatePayload, encryptPayload, decryptEnvelope, localBucket, loadConfig, publishPayload, payloadHash, main, serializePayload, prepareLog, withConfigLock, fetchDatabaseRows, writePrivate, ghHttpOutcome } from './collect.mjs';
+import { collect, validatePayload, encryptPayload, decryptEnvelope, localBucket, loadConfig, publishPayload, payloadHash, main, serializePayload, prepareLog, withConfigLock, fetchDatabaseRows, writePrivate, ghHttpOutcome, resolveLiveAaFile } from './collect.mjs';
 
 import { makeScratch } from './test-fixture.mjs';
 const { dir, cleanup } = makeScratch();
@@ -1104,4 +1104,24 @@ test('per-effort personal turnCosts aggregate Claude, Codex, Antigravity and Gro
   const unknownCatalog = structuredClone(res.payload);
   unknownCatalog.turnCosts[0].aa = 'unknown-family';
   assert.throws(() => validatePayload(unknownCatalog, { home: h, aaFamilies }));
+});
+
+test('resolveLiveAaFile caches JSON-parsed live AA catalog privately and falls back safely', async () => {
+  const h = fs.mkdtempSync(path.join(dir, 'liveaa-'));
+  const fb = path.join(h, 'fallback.js');
+  put(fb, 'window.AA_DATA={models:[{family:"old-model"}]};\n');
+  // Reject JS-injection / non-JSON payload cleanly and fall back
+  const badRes = await resolveLiveAaFile(h, fb, { fetcher: async () => ({ ok: true, text: async () => 'window.AA_DATA = (() => { throw 1 })()' }) });
+  assert.equal(badRes, fb);
+  // Valid live JSON payload is allowlist-slimmed and cached at 0600
+  const okRes = await resolveLiveAaFile(h, fb, {
+    fetcher: async () => ({ ok: true, text: async () => 'window.AA_DATA = {"models":[{"family":"gpt-6-2-astra","familyName":"GPT-6.2 Astra","creatorSlug":"openai","priceInput":8,"priceOutput":40,"extraSecret":"drop-me"}]};\n' }),
+  });
+  assert.notEqual(okRes, fb);
+  assert.equal(fs.statSync(okRes).mode & 0o777, 0o600);
+  const cachedText = fs.readFileSync(okRes, 'utf8');
+  assert(cachedText.includes('gpt-6-2-astra') && !cachedText.includes('extraSecret'));
+  // Offline falls back to cached copy rather than older repo seed
+  const cachedRes = await resolveLiveAaFile(h, fb, { fetcher: async () => { throw new Error('offline'); }, now: Date.now() + 3600_000 });
+  assert.equal(cachedRes, okRes);
 });
