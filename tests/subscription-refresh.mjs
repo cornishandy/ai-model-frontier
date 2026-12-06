@@ -80,9 +80,10 @@ test('partial outage, subsequent discovery and withdrawal preserve the correct s
   assert.equal(catalog.refresh.sources.priors.staleSince,'2026-12-06');
   assert.equal(catalog.plans[pro].staleSince,'2026-12-06');
   const saved={plans:{openai:{id:pro,fee:187.5}}};
-  assert.deepEqual(pm.sanitizeProfile(saved,catalog).plans.openai,saved.plans.openai);
+  assert.deepEqual(pm.sanitizeProfile(saved,catalog).plans.openai,{id:pro,count:1,fee:187.5});
   const incomplete=structuredClone(catalog); delete incomplete.plans[pro];
-  assert.deepEqual(pm.sanitizeProfile(saved,incomplete).plans.openai,saved.plans.openai);
+  assert.deepEqual(pm.sanitizeProfile(saved,incomplete).plans.openai,{id:pro,count:1,fee:187.5});
+  assert.deepEqual(pm.sanitizeProfile({plans:{openai:{id:pro,count:2,fee:187.5}}},incomplete).plans.openai,{id:pro,count:2,fee:187.5});
   const third=await collectSources(second,adapters({openai:async () => ({...feed({[pro]:{...plan,status:'retired'}}),date:'2026-12-07'})}),{today:'2026-12-07'});
   const retired=buildCatalogs(third);
   assert.equal(price(retired.catalog,saved,'plan').reasonCode,'retired_plan');
@@ -112,7 +113,7 @@ test('renamed product uses one identity in the legacy catalog and retains its sa
   assert.ok(!Object.hasOwn(shares.plans,plan.name));
   assert.ok(!shares.rows.some(r=>r[0]===plan.name));
   const saved={plans:{openai:{id:pro,fee:187.50}}};
-  assert.deepEqual(pm.sanitizeProfile(saved,catalog).plans.openai,saved.plans.openai);
+  assert.deepEqual(pm.sanitizeProfile(saved,catalog).plans.openai,{id:pro,count:1,fee:187.50});
 });
 
 test('older response cannot roll back a price when another seller advances', async () => {

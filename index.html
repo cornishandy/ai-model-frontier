@@ -798,9 +798,12 @@
   /* names stay in view while the wide table scrolls sideways */
   #usageTable th:first-child, #usageTable td:first-child, #usagePlanTable td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
   #usageTable tr:hover td:first-child, #usagePlanTable tr:hover td:first-child { background: linear-gradient(var(--hover), var(--hover)), var(--surface); }
-  #usagePlanTable select[data-f="plan"] { max-width: 150px; }
+  #usagePlanTable select[data-f="plan"] { max-width: 165px; }
   #usagePlanTable select, #usagePlanTable input { padding: 3px 6px; }
-  #usagePlanTable input[type="number"] { width: 78px; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+  #usagePlanTable input[type="number"] { width: 72px; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+  #usagePlanTable input[data-f="qty"], #usagePlanTable input[data-f="prevQty"] { width: 48px; }
+  #usagePlanTable input[data-f="since"] { width: 126px; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+  #usagePlanTable .u-chg { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 11.5px; color: var(--muted); }
   #usagePlanTable tfoot td { font-weight: 600; border-bottom: 0; }
   #tooltip td i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
 
@@ -1030,7 +1033,7 @@
   .pop-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, .38); z-index: 44; display: none; }
   .pop-backdrop.open { display: block; }
   .plans-pop {
-    position: fixed; top: 80px; right: 20px; width: 416px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 32px);
+    position: fixed; top: 80px; right: 20px; width: 468px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 32px);
     overflow-y: auto; overscroll-behavior: contain; z-index: 45;
     background: var(--sub-elev); border: 1px solid var(--border); border-radius: 14px;
     box-shadow: var(--sub-shadow); padding: 14px; display: none;
@@ -1047,12 +1050,12 @@
   .pop-presets { display: flex; gap: 6px; margin-bottom: 8px; }
   .pop-presets button { flex: 1; justify-content: center; }
   .lab-hdr {
-    display: grid; grid-template-columns: 78px 1fr 78px; gap: 6px; margin-bottom: 4px;
+    display: grid; grid-template-columns: 74px minmax(0, 1fr) 50px 72px; gap: 6px; margin-bottom: 4px;
     font-size: 11px; font-weight: 600; color: var(--ink-2);
   }
-  .lab-hdr span:last-child { text-align: right; }
+  .lab-hdr span:nth-child(3), .lab-hdr span:last-child { text-align: right; }
   .lab-grid { display: flex; flex-direction: column; gap: 7px; margin-bottom: 10px; }
-  .lab-row { display: grid; grid-template-columns: 78px 1fr 78px; gap: 6px; align-items: center; }
+  .lab-row { display: grid; grid-template-columns: 74px minmax(0, 1fr) 50px 72px; gap: 6px; align-items: center; }
   .lab-row label { font-size: 12px; font-weight: 600; color: var(--ink); display: inline-flex; align-items: center; gap: 5px; }
   .lab-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
   .lab-row select, .lab-row input {
@@ -1120,7 +1123,7 @@
     .pop-close, .sub-seg button, .sub-btn, .chip-row button, .toggle-row { min-height: 44px; }
     .toggle-row { align-items: center; }
     .pop-close { width: 44px; min-width: 44px; }
-    .lab-hdr, .lab-row { grid-template-columns: 76px 1fr 74px; gap: 6px; }
+    .lab-hdr, .lab-row { grid-template-columns: 62px minmax(0, 1fr) 44px 62px; gap: 4px; }
     .lab-row select, .lab-row input { min-height: 44px; height: 44px; font-size: 16px; padding: 6px 6px; }
     .lab-row select { padding-right: 24px; }
   }
@@ -1530,7 +1533,7 @@
     <button type="button" class="sub-btn" id="presetEntryBtn">Example entry</button>
     <button type="button" class="sub-btn" id="presetHeavyBtn">Example heavy</button>
   </div>
-  <div class="lab-hdr"><span>Lab</span><span>Plan</span><span>$ / mo</span></div>
+  <div class="lab-hdr"><span>Lab</span><span>Plan</span><span>Qty</span><span>$/mo ea</span></div>
   <div class="lab-grid" id="labGrid"></div>
   <div class="fee-error" id="feeError" role="alert" hidden></div>
   <div class="pop-section">
@@ -2984,7 +2987,7 @@
   S.price = PM ? PM.resolveInitialPrice({ hasSavedState: hadSavedState, savedPrice: savedState.price }) : 'api';
   let subProfile = PM ? PM.loadLocalProfile(localStorage, PLAN_CAT, PM.PUBLIC_DEFAULT_ESTIMATES) : { plans: {}, use: 1, fableCap: 'shared', estimate: true };
   let subClockOverride = undefined, subLegacyNotice = null, subPopOpen = false, subTasksOpen = false, subTasksChartOpen = true;
-  let subFeeErrors = {}, lastSubRender = null, lastLabelAudit = null, subPubDefaultEstOverride = null, exportCtx = null;
+  let subFeeErrors = {}, subCountErrors = {}, lastSubRender = null, lastLabelAudit = null, subPubDefaultEstOverride = null, exportCtx = null;
   const saveSubProfile = () => {
     if (!PM) return;
     subProfile = PM.sanitizeProfile(subProfile, PLAN_CAT, PM.PUBLIC_DEFAULT_ESTIMATES);
@@ -3719,7 +3722,7 @@
   }
 
   // ---------- saved sets ----------
-  const safeAutoBasePts = () => S.y === 'myUsageCostPerTurn' && !Object.hasOwn(S.autoPts, 'myUsageCostPerTurn') ? DEFAULT_STATE.autoBasePts : S.autoBasePts;
+  const safeAutoBasePts = () => (S.y === 'myUsageCostPerTurn' || (subLensActive() && subAxisKey(S.y))) && !Object.hasOwn(S.autoPts, S.y) ? DEFAULT_STATE.autoBasePts : S.autoBasePts;
   function snapshot() {
     return { selected: [...S.selected], efforts: [...S.efforts], pinned: [...S.pinned], x: S.x, y: S.y, price: S.price, xScale: S.xScale, yScale: S.yScale, pareto: S.pareto, frontStyle: S.frontStyle, fullFrontier: S.fullFrontier, guides: S.guides, labels: S.labels, ladderAt: S.ladderAt, colorBy: S.colorBy, idColor: S.idColor, dual: S.dual, connect: S.connect, markEffort: S.markEffort, markStyle: S.markStyle, grid: S.grid, axisText: S.axisText, glow: S.glow, hideOlder: S.hideOlder, zone: S.zone, zoneStyle: S.zoneStyle, shape: S.shape, focus: S.focus, basis: S.basis, basisFill: S.basisFill, customWeights: knownMixWeights(S.customWeights), customCover: S.customCover, rowLayout: S.rowLayout, rowMetric: S.rowMetric, rowScale: S.rowScale, lineStyle: S.lineStyle, valueLabels: S.valueLabels, valueFront: S.valueFront, shortEffort: S.shortEffort, shortEffortTouched: S.shortEffortTouched, extWithFamily: S.extWithFamily, xRel: S.xRel, yRel: S.yRel, ramp: S.ramp, guideAxes: S.guideAxes, guideBox: S.guideBox, guideBoxColor: S.guideBoxColor, zoneColor: S.zoneColor, nameAt: S.nameAt, tallRatio: S.tallRatio, valueAsX: S.valueAsX, valueAsY: S.valueAsY, valueVsX: S.valueVsX, valueVsY: S.valueVsY, smallCaps: S.smallCaps, smallCapsOff: S.smallCapsOff, smallCapsAuto: S.smallCapsAuto, subPlans: S.subPlans, autoPts: S.autoPts, autoBest: S.autoBest, autoBestPct: S.autoBestPct, autoBase: S.autoBase, autoBasePts: safeAutoBasePts() };
   }
@@ -4380,10 +4383,11 @@
     // "within N": this Y metric's own number, else 5% of the baseline to one significant figure (3 on a 0–100 index).
     // Keep computed fallbacks in memory only so private-usage thresholds never enter S, saved sets, or the sync gist.
     const isPrivateAxis = S.x === 'myUsageCostPerTurn' || S.y === 'myUsageCostPerTurn';
+    const isLocalSubY = subOn && subAxisKey(S.y);
     const fallbackPts = Number.isFinite(base.value) && base.value !== 0 ? +(Math.abs(base.value) * 0.05 * (T.frac ? 100 : 1)).toPrecision(1) : DEFAULT_STATE.autoBasePts;
     const basePts = Object.hasOwn(S.autoPts, k) ? S.autoPts[k] : fallbackPts;
     out.basePts = basePts;
-    if (!isPrivateAxis) S.autoBasePts = basePts;
+    if (!isPrivateAxis && (!isLocalSubY || Object.hasOwn(S.autoPts, k))) S.autoBasePts = basePts;
     if ((!S.autoBest && !S.autoBase) || !pool.length) return out;
     // (the status line below always says how many are ticked and added while a rule is on)
     const keep = new Set(), why = [];
@@ -4519,17 +4523,19 @@
   function profileMatchesPreset(prof, presetName) {
     if (!PM) return false;
     const def = PM.getExampleProfile(PLAN_CAT, presetName, prof.estimate);
-    return PM.LAB_ORDER.every((lab) => prof.plans?.[lab]?.id === def.plans[lab].id && prof.plans?.[lab]?.fee == null)
+    return PM.LAB_ORDER.every((lab) => prof.plans?.[lab]?.id === def.plans[lab].id && PM.normalizeCount(prof.plans?.[lab]?.count) === 1 && prof.plans?.[lab]?.fee == null)
       && prof.use === 1 && prof.fableCap === 'shared';
   }
   function subProfileSummary(prof = subProfile) {
     if (!PM) return 'Example entry';
     const def = PM.getExampleProfile(PLAN_CAT, 'entry', prof.estimate);
-    const sameEntry = PM.LAB_ORDER.every((lab) => prof.plans?.[lab]?.id === def.plans[lab].id && prof.plans?.[lab]?.fee == null)
+    const sameEntry = PM.LAB_ORDER.every((lab) => prof.plans?.[lab]?.id === def.plans[lab].id && PM.normalizeCount(prof.plans?.[lab]?.count) === 1 && prof.plans?.[lab]?.fee == null)
       && prof.use === 1 && prof.fableCap === 'shared';
     if (sameEntry) return 'Example entry';
-    const count = PM.LAB_ORDER.filter((lab) => prof.plans?.[lab]?.id && prof.plans[lab].id !== 'none').length;
-    return `${count}/4 plans · ${Math.round((prof.use || 1) * 100)}%`;
+    const active = PM.LAB_ORDER.filter((lab) => prof.plans?.[lab]?.id && prof.plans[lab].id !== 'none');
+    const subs = active.reduce((s, lab) => s + PM.normalizeCount(prof.plans[lab]?.count), 0);
+    const pct = Math.round((prof.use || 1) * 100);
+    return subs > active.length ? `${active.length}/4 plans (${subs} subs) · ${pct}%` : `${active.length}/4 plans · ${pct}%`;
   }
   function evalSubItems(models, prof, mode, costKey = 'costPerTask', scoreKey = 'intelligence', xBetter = 'low', yBetter = 'high') {
     const items = models.map((m) => ({
@@ -4557,7 +4563,7 @@
   function syncSubFeeErrorDom() {
     if (subLabRowNodes) {
       for (const l of SUB_LAB_DEFS) {
-        const { inp } = subLabRowNodes[l.id];
+        const { qtyInp, inp } = subLabRowNodes[l.id];
         if (subFeeErrors[l.id]) {
           inp.setAttribute('aria-invalid', 'true');
           inp.setAttribute('aria-describedby', 'feeError');
@@ -4565,17 +4571,57 @@
           inp.removeAttribute('aria-invalid');
           inp.removeAttribute('aria-describedby');
         }
+        if (subCountErrors[l.id]) {
+          qtyInp.setAttribute('aria-invalid', 'true');
+          qtyInp.setAttribute('aria-describedby', 'feeError');
+        } else {
+          qtyInp.removeAttribute('aria-invalid');
+          qtyInp.removeAttribute('aria-describedby');
+        }
       }
     }
     const errEl = $('feeError');
     if (!errEl) return;
-    const msgs = Object.values(subFeeErrors).map((x) => x.msg);
+    const msgs = [...Object.values(subCountErrors), ...Object.values(subFeeErrors)].map((x) => x.msg);
     errEl.hidden = msgs.length === 0;
     errEl.textContent = msgs.join(' ');
   }
+  function previewSubCountInput(l, qtyInp) {
+    const parsed = PM.parseCountInput(qtyInp.value);
+    const curCfg = subProfile.plans[l.id] || { id: 'none', count: 1, fee: null };
+    if (parsed.ok) {
+      delete subCountErrors[l.id];
+    } else {
+      const curCount = PM.normalizeCount(curCfg.count);
+      subCountErrors[l.id] = {
+        raw: qtyInp.value,
+        msg: `${l.label}: enter a whole number of subscriptions (1–99); keeping ${curCount}.`,
+      };
+    }
+    syncSubFeeErrorDom();
+  }
+  function commitSubCountInput(l, qtyInp, forceSyncValue = false) {
+    const parsed = PM.parseCountInput(qtyInp.value);
+    const curCfg = subProfile.plans[l.id] || { id: 'none', count: 1, fee: null };
+    if (parsed.ok) {
+      delete subCountErrors[l.id];
+      subProfile.plans[l.id].count = parsed.count;
+      saveSubProfile();
+    } else {
+      const curCount = PM.normalizeCount(curCfg.count);
+      subCountErrors[l.id] = {
+        raw: qtyInp.value,
+        msg: `${l.label}: enter a whole number of subscriptions (1–99); keeping ${curCount}.`,
+      };
+    }
+    render();
+    if (forceSyncValue && parsed.ok) {
+      qtyInp.value = String(PM.normalizeCount(subProfile.plans[l.id].count));
+    }
+  }
   function previewSubFeeInput(l, inp) {
     const parsed = PM.parseFeeInput(inp.value);
-    const curCfg = subProfile.plans[l.id] || { id: 'none', fee: null };
+    const curCfg = subProfile.plans[l.id] || { id: 'none', count: 1, fee: null };
     const curPlan = PLAN_CAT.plans[curCfg.id];
     if (parsed.ok) {
       delete subFeeErrors[l.id];
@@ -4590,7 +4636,7 @@
   }
   function commitSubFeeInput(l, inp, forceSyncValue = false) {
     const parsed = PM.parseFeeInput(inp.value);
-    const curCfg = subProfile.plans[l.id] || { id: 'none', fee: null };
+    const curCfg = subProfile.plans[l.id] || { id: 'none', count: 1, fee: null };
     const curPlan = PLAN_CAT.plans[curCfg.id];
     if (parsed.ok) {
       delete subFeeErrors[l.id];
@@ -4620,23 +4666,29 @@
       row.className = 'lab-row';
       const labPlans = Object.values(PLAN_CAT.plans || {}).filter((p) => p.lab === l.id);
       const optsHtml = '<option value="none">No plan</option>' + labPlans.map((p) => {
-        const label = p.sellerName && p.sellerName !== p.name ? p.sellerName + ' (' + p.name + ')' : p.name;
+        const displayName = p.id === 'claude_max_20x' && p.name === 'Claude Max 20x' && !p.sellerName ? 'Claude Ultra (Max 20x)' : p.name;
+        const label = p.sellerName && p.sellerName !== p.name ? p.sellerName + ' (' + p.name + ')' : displayName;
         const ended = ['retired','expired','withdrawn'].includes(p.status);
         return `<option value="${esc(p.id)}">${esc(label)}${ended ? ' (withdrawn)' : ''}</option>`;
       }).join('');
-      row.innerHTML = `<label><span class="lab-dot" style="background:${l.color}"></span>${esc(l.label)}</label><select data-lab="${l.id}" aria-label="${esc(l.label)} plan">${optsHtml}</select><input type="text" inputmode="decimal" data-fee-lab="${l.id}" aria-label="${esc(l.label)} monthly fee in dollars" />`;
-      const sel = row.querySelector('select'), inp = row.querySelector('input');
+      row.innerHTML = `<label><span class="lab-dot" style="background:${l.color}"></span>${esc(l.label)}</label><select data-lab="${l.id}" aria-label="${esc(l.label)} plan">${optsHtml}</select><input type="text" inputmode="numeric" data-count-lab="${l.id}" aria-label="${esc(l.label)} subscription count" /><input type="text" inputmode="decimal" data-fee-lab="${l.id}" aria-label="${esc(l.label)} monthly fee in dollars" />`;
+      const sel = row.querySelector('select'), qtyInp = row.querySelector('[data-count-lab]'), inp = row.querySelector('[data-fee-lab]');
       sel.addEventListener('change', (e) => {
         delete subFeeErrors[l.id];
-        subProfile.plans[l.id] = { id: e.target.value, fee: null };
+        delete subCountErrors[l.id];
+        const prevCount = PM.normalizeCount(subProfile.plans[l.id]?.count);
+        subProfile.plans[l.id] = { id: e.target.value, count: e.target.value === 'none' ? 1 : prevCount, fee: null };
         saveSubProfile();
         render();
       });
+      qtyInp.addEventListener('input', () => previewSubCountInput(l, qtyInp));
+      qtyInp.addEventListener('change', () => commitSubCountInput(l, qtyInp, true));
+      qtyInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commitSubCountInput(l, qtyInp, true); } });
       inp.addEventListener('input', () => previewSubFeeInput(l, inp));
       inp.addEventListener('change', () => commitSubFeeInput(l, inp, true));
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commitSubFeeInput(l, inp, true); } });
       grid.append(row);
-      subLabRowNodes[l.id] = { row, sel, inp };
+      subLabRowNodes[l.id] = { row, sel, qtyInp, inp };
     }
     return subLabRowNodes;
   }
@@ -4647,7 +4699,7 @@
       pop.style.left = ''; pop.style.right = ''; pop.style.top = '';
       return;
     }
-    const r = btn.getBoundingClientRect(), w = Math.min(416, window.innerWidth - 24);
+    const r = btn.getBoundingClientRect(), w = Math.min(468, window.innerWidth - 24);
     const h = Math.min(pop.offsetHeight || 560, window.innerHeight - 24);
     const left = Math.max(12, Math.min(r.left, window.innerWidth - w - 12));
     const top = Math.max(12, Math.min(r.bottom + 8, window.innerHeight - h - 12));
@@ -4686,16 +4738,23 @@
     const nodes = ensureSubLabRows();
     if (nodes) {
       for (const l of SUB_LAB_DEFS) {
-        const { sel, inp } = nodes[l.id];
-        const cfg = subProfile.plans[l.id] || { id: 'none', fee: null };
+        const { sel, qtyInp, inp } = nodes[l.id];
+        const cfg = subProfile.plans[l.id] || { id: 'none', count: 1, fee: null };
         const selPlan = PLAN_CAT.plans[cfg.id];
+        const activeCount = PM.normalizeCount(cfg.count);
         const activeFee = cfg.fee ?? selPlan?.fee ?? '';
         if (!selPlan && cfg.id !== 'none' && ![...sel.options].some(o => o.value === cfg.id)) {
           sel.add(new Option(cfg.id + ' (saved plan, currently unavailable)', cfg.id));
         }
+        const countErr = subCountErrors[l.id];
         const errObj = subFeeErrors[l.id];
+        const countVal = countErr ? countErr.raw : (selPlan ? activeCount : '');
         const feeVal = errObj ? errObj.raw : activeFee;
         if (sel.value !== cfg.id) sel.value = cfg.id;
+        const strCount = String(countVal);
+        if (document.activeElement !== qtyInp && qtyInp.value !== strCount) qtyInp.value = strCount;
+        qtyInp.placeholder = selPlan ? '1' : '—';
+        qtyInp.disabled = !selPlan;
         const strFee = String(feeVal);
         if (document.activeElement !== inp && inp.value !== strFee) inp.value = strFee;
         inp.placeholder = selPlan ? String(selPlan.fee) : '—';
@@ -4720,11 +4779,17 @@
     } else {
       $('fableDualReadout').textContent = 'Applies on Claude Max 5x / 20x';
     }
+    const multiLabs = SUB_LAB_DEFS.map((l) => {
+      const cfg = subProfile.plans[l.id], p = cfg && PLAN_CAT.plans[cfg.id], c = PM.normalizeCount(cfg?.count);
+      const feeEa = cfg?.fee != null ? cfg.fee : p?.fee;
+      return p && c > 1 ? `${l.label} ${c}×$${PM.fmtFeeEcho(feeEa)} = $${PM.fmtFeeEcho(feeEa * c)}/mo` : null;
+    }).filter(Boolean);
+    const multiLine = multiLabs.length ? `<div class="lr-sub">Combined pool: ${esc(multiLabs.join(' · '))} (unit Plan $ holds steady at equal use; % of wk halves, capacity multiplies)</div>` : '';
     const opusRes = opusModel ? subPriceOf(opusModel, 'costPerTask', subProfile, 'plan') : null;
     const fableRes = fableModel ? subPriceOf(fableModel, 'costPerTask', subProfile, 'plan') : null;
     const lineOpus = opusRes ? `<div class="lr-sub">Opus 5.5 xhigh: ${opusRes.omitted ? esc(opusRes.shortReason) : `${PM.fmtPlanUsd(opusRes.planCost, opusRes.isLane2)} / task (${PM.fmtPct(opusRes.pctSelected, opusRes.isLane2)} of wk · capacity ${PM.fmtTasksWk(opusRes.tasksPerWeek, opusRes.isLane2)} tasks/wk)`}</div>` : '';
     const lineFable = fableRes ? `<div class="lr-sub">Fable 5.2 max: ${fableRes.omitted ? esc(fableRes.shortReason) : `${PM.fmtPlanUsd(fableRes.planCost, fableRes.isLane2)} / task (${PM.fmtPct(fableRes.pctSelected, fableRes.isLane2)} of wk · capacity ${PM.fmtTasksWk(fableRes.tasksPerWeek, fableRes.isLane2)} tasks/wk${fableRes.hasSubCap ? `, 50% cap · ${subProfile.fableCap === 'own' ? 'Fable-only' : 'Shared limit'}` : ''})`}</div>` : '';
-    $('liveReadout').innerHTML = `<div class="lr-title">Live cost at ${Math.round(subProfile.use * 100)}% use (plan capacity stays fixed)</div>${lineOpus}${lineFable}`;
+    $('liveReadout').innerHTML = `<div class="lr-title">Live cost at ${Math.round(subProfile.use * 100)}% use (plan capacity stays fixed)</div>${multiLine}${lineOpus}${lineFable}`;
     $('popMeta').innerHTML = subCatalogAttributionHtml();
   }
   function renderTasksPanel(chosenModels) {
@@ -6913,10 +6978,10 @@
   // ---------- subscription math ----------
   // Monthly fees as published on the providers' pricing pages in early October 2026 (see the README for sources); edit the fee if yours differs.
   const PLANS = [
-    ['OpenAI', [['ChatGPT Go', 8, 'openai'], ['ChatGPT Plus', 20, 'openai'], ['ChatGPT Pro 100', 100, 'openai'], ['ChatGPT Pro 200', 200, 'openai'], ['ChatGPT Pro 500', 500, 'openai'], ['ChatGPT Business (per seat)', 25, 'openai']]],
-    ['Anthropic', [['Claude Pro', 20, 'anthropic'], ['Claude Max 5x', 100, 'anthropic'], ['Claude Max 20x', 200, 'anthropic'], ['Claude Team (per seat)', 25, 'anthropic']]],
+    ['OpenAI', [['ChatGPT Go', 8, 'openai'], ['ChatGPT Plus', 20, 'openai'], ['ChatGPT Pro 10x', 100, 'openai'], ['ChatGPT Pro 20x', 200, 'openai'], ['ChatGPT Pro 100', 100, 'openai'], ['ChatGPT Pro 200', 200, 'openai'], ['ChatGPT Pro 500', 500, 'openai'], ['ChatGPT Business (per seat)', 25, 'openai']]],
+    ['Anthropic', [['Claude Pro', 20, 'anthropic'], ['Claude Max 5x', 100, 'anthropic'], ['Claude Ultra', 200, 'anthropic'], ['Claude Max 20x', 200, 'anthropic'], ['Claude Team (per seat)', 25, 'anthropic']]],
     ['Google', [['Google AI Plus', 4.99, 'google'], ['Google AI Pro', 19.99, 'google'], ['Google AI Ultra 5x', 99.99, 'google'], ['Google AI Ultra 20x', 199.99, 'google']]],
-    ['xAI', [['SuperGrok', 30, 'xai'], ['SuperGrok Heavy', 300, 'xai'], ['X Premium+', 40, 'xai']]],
+    ['xAI', [['X Plus', 8, 'xai'], ['X Premium', 30, 'xai'], ['X Super', 100, 'xai'], ['X Ultra', 200, 'xai'], ['SuperGrok', 30, 'xai'], ['SuperGrok Heavy', 300, 'xai'], ['X Premium+', 40, 'xai']]],
     ['Coding tools (any lab)', [['GitHub Copilot Pro', 10, ''], ['GitHub Copilot Pro+', 39, ''], ['Cursor Pro', 20, ''], ['Cursor Pro+', 60, ''], ['Cursor Ultra', 200, ''], ['T3 Chat Pro', 8, ''], ['Perplexity Pro', 20, ''], ['Perplexity Max', 200, '']]],
   ];
   $('subPlansWrap').insertAdjacentHTML('beforeend', ['openai', 'anthropic', 'google', 'xai'].map((lab) => `<label class="inline" title="${esc(PLAN_LAB_NAME[lab])} models' plan for Plan cost per task (estimated)">${esc(PLAN_LAB_NAME[lab])} <select data-lab="${lab}"><option value="median">median of its plans</option>${Object.entries(PSH.plans).filter(([, v]) => v[1] === lab).map(([n, v]) => `<option value="${esc(n)}">${esc(n)} — $${v[0]}</option>`).join('')}</select></label>`).join(''));
@@ -7434,18 +7499,46 @@
     });
     return out;
   }
-  // plans: billing and monthly fee per provider, owner-editable (S.usagePlans), defaulting to a plan named in the
-  // provider's label ("Antigravity · Google AI Pro") or the plan you picked in Subscription math when it's from the same lab
+  // plans: billing, count, optional start-date change, and unit monthly fee per provider, owner-editable (S.usagePlans)
   const U_PLANS = PLANS.flatMap(([, ps]) => ps);
+  const uValidIsoDay = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && (() => {
+    const d = new Date(s + 'T00:00:00Z');
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+  })();
+  const uNum = (v) => (typeof v === 'number' || typeof v === 'string') && String(v).trim() !== '' ? Number(v) : NaN;
   function usagePlanOf(i) {
-    const inst = U.instances[i], saved = S.usagePlans?.[inst.id] || {}, label = (inst.label || '').toLowerCase();
+    const inst = U.instances[i], map = S.usagePlans && typeof S.usagePlans === 'object' && !Array.isArray(S.usagePlans) ? S.usagePlans : null;
+    const rawSaved = map && Object.hasOwn(map, inst.id) ? map[inst.id] : null;
+    const saved = rawSaved && typeof rawSaved === 'object' && !Array.isArray(rawSaved) ? rawSaved : {};
+    const label = (inst.label || '').toLowerCase();
     const guess = U_PLANS.filter(([n]) => label.includes(n.toLowerCase())).sort((a, b) => b[0].length - a[0].length)[0]
       || (S.plan !== DEFAULT_STATE.plan && U_PLANS.find(([n, , lab]) => n === S.plan && lab && (lab === U.instLab[i] || (lab === 'xai' && U.instLab[i] === 'spacexai'))));
-    const billing = saved.billing || inst.billing || 'unknown', plan = saved.plan ?? guess?.[0] ?? '';
-    const fee = saved.fee ?? U_PLANS.find(([n]) => n === plan)?.[1] ?? 0;
-    return { billing, plan, fee: billing === 'subscription' ? +fee || 0 : 0, guessed: saved.plan == null && !!guess };
+    const billing = ['subscription', 'api', 'unknown'].includes(saved.billing) ? saved.billing : (inst.billing || 'unknown');
+    const plan = typeof saved.plan === 'string' ? saved.plan : (guess?.[0] ?? '');
+    const qtyRaw = uNum(saved.qty);
+    const qty = Number.isSafeInteger(qtyRaw) && qtyRaw >= 1 && qtyRaw <= 99 ? qtyRaw : 1;
+    const feeCandidate = saved.fee != null ? uNum(saved.fee) : (U_PLANS.find(([n]) => n === plan)?.[1] ?? 0);
+    const unitFee = billing === 'subscription' && Number.isFinite(feeCandidate) && feeCandidate >= 0 ? Math.min(100000, feeCandidate) : 0;
+    const since = billing === 'subscription' && uValidIsoDay(saved.since) ? saved.since : '';
+    const prevRaw = saved.prevQty == null || saved.prevQty === '' ? (qty > 1 ? 1 : 0) : uNum(saved.prevQty);
+    const prevQty = Number.isSafeInteger(prevRaw) && prevRaw >= 0 && prevRaw <= 99 ? prevRaw : (qty > 1 ? 1 : 0);
+    return { billing, plan, qty, unitFee, fee: unitFee * qty, since, prevQty, guessed: saved.plan == null && !!guess };
   }
-  const usageFees = () => U.instances.reduce((a, _, i) => a + usagePlanOf(i).fee, 0);
+  const usageQtyOnDay = (pl, day) => (pl.billing !== 'subscription' || !(pl.unitFee > 0)) ? 0 : (pl.since && day < pl.since ? pl.prevQty : pl.qty);
+  const usageDayFee = (i, day) => { const pl = usagePlanOf(i), q = usageQtyOnDay(pl, day); return q > 0 ? (pl.unitFee * q) / uMonthDays(day) : 0; };
+  const usageAllDayFee = (day) => U.instances.reduce((a, _, i) => a + usageDayFee(i, day), 0);
+  function usageMonthFee(i, ym) {
+    const pl = usagePlanOf(i);
+    if (pl.billing !== 'subscription' || !(pl.unitFee > 0)) return 0;
+    if (!pl.since) return pl.unitFee * pl.qty;
+    const dim = uMonthDays(ym + '-01'), first = ym + '-01', last = ym + '-' + String(dim).padStart(2, '0');
+    if (pl.since <= first) return pl.unitFee * pl.qty;
+    if (pl.since > last) return pl.unitFee * pl.prevQty;
+    const daysBefore = +pl.since.slice(8) - 1, daysAt = dim - daysBefore;
+    return (pl.unitFee * (daysBefore * pl.prevQty + daysAt * pl.qty)) / dim;
+  }
+  const usageFees = (ym = U.latest.slice(0, 7)) => U.instances.reduce((a, _, i) => a + usageMonthFee(i, ym), 0);
+  const usagePeriodFee = (startDi, endDi) => { let s = 0; for (let di = startDi; di <= endDi; di++) s += usageAllDayFee(uDate(U.first, di)); return s; };
   // the price table for "Price as if": a model from your own usage (its own prices) or any current model on the site
   function usageTarget() {
     const v = S.usageAs || '';
@@ -7481,11 +7574,16 @@
   function usageRefs(P) {
     const f = P.Mx.fmt, perDay = (v) => `${f(v)}/day`, noun = P.G.noun, cost = P.Mx === U_MEASURE.cost;
     const avg = P.Mx.get(P.tot) / P.days, fees = usageFees(), prev = P.prev ? P.Mx.get(P.prev) / P.days : 0;
+    const pFirst = uDate(U.first, P.start), pLast = uDate(U.first, P.A);
+    const hasPlanSchedule = U.instances.some((_, i) => { const pl = usagePlanOf(i); return pl.billing === 'subscription' && pl.unitFee > 0 && !!pl.since && pl.prevQty !== pl.qty; });
+    const planChanged = U.instances.some((_, i) => { const pl = usagePlanOf(i); return pl.billing === 'subscription' && pl.unitFee > 0 && !!pl.since && pl.prevQty !== pl.qty && pl.since > pFirst && pl.since <= pLast; });
+    const pFee = hasPlanSchedule ? usagePeriodFee(P.start, P.A) : 0;
+    const planPer = hasPlanSchedule ? pFee / P.days : fees / P.dim;
     const g = P.groups.filter((x) => P.Mx.get(x.a) > 0), mid = g[Math.floor(g.length / 2)];
     const list = [
       { v: 'off', label: 'Off (absolute values)', ok: true },
       { v: 'avg', label: 'Period daily average', ok: avg > 0, why: 'Nothing in this period', per: avg, def: `${perDay(avg)}, your daily average over ${P.name}` },
-      { v: 'plan', label: 'Plan budget', ok: cost && fees > 0, why: !cost ? 'The plan budget is in dollars: switch the measure to API $' : 'Enter your subscriptions\' monthly fees under "Your plans" first', per: fees / P.dim, def: `${money(fees / P.dim)}/day: your subscriptions' ${money(fees)} a month ÷ ${P.dim} days` },
+      { v: 'plan', label: 'Plan budget', ok: cost && planPer > 0, why: !cost ? 'The plan budget is in dollars: switch the measure to API $' : 'Enter your subscriptions\' monthly fees under "Your plans" first', per: planPer, def: planChanged ? `${money(planPer)}/day average (${money(pFee)} pro-rated over ${P.name}, including plan-count changes)` : hasPlanSchedule ? `${money(planPer)}/day (${money(pFee)} over ${P.name})` : `${money(planPer)}/day: your subscriptions' ${money(fees)} a month ÷ ${P.dim} days` },
       { v: 'prev', label: 'Previous period', ok: prev > 0, why: S.usagePeriod === 'all' ? 'All time has no previous period' : !P.prev ? `The data doesn't reach back to the ${P.per} days before` : 'Nothing in the previous period', per: prev, def: `${perDay(prev)}, your daily average in the ${P.per} days before these` },
       { v: 'top', label: `Top ${noun} (largest)`, ok: !!g[0], why: 'Nothing in this period', per: g[0] && P.Mx.get(g[0].a) / P.days, def: g[0] && `${perDay(P.Mx.get(g[0].a) / P.days)}, the daily average of ${g[0].label}, your largest ${noun}` },
       { v: 'median', label: `Median ${noun}`, ok: g.length >= 3, why: `Needs at least 3 ${noun}s in the period`, per: mid && P.Mx.get(mid.a) / P.days, def: mid && `${perDay(P.Mx.get(mid.a) / P.days)}, the daily average of ${mid.label}, the middle of your ${g.length} ${noun}s` },
@@ -7619,13 +7717,14 @@
         `Spike: a day's API $ over $5 and above the usual day + 2.5 standard deviations. The usual day is an exponentially weighted average of the days before it (α = 0.25) and the spread its weighted standard deviation (${money(big.sd)} before this day). A runaway agent or a heavy batch shows up this way.`);
     }
     // what the subscriptions are worth, and where the month is heading
-    const ms = Math.max(0, P.mStart), cost = (r) => r.cost;
-    const subs = U.instances.map((_, i) => ({ i, plan: usagePlanOf(i) })).filter((x) => x.plan.billing === 'subscription' && x.plan.fee > 0);
+    const ms = Math.max(0, P.mStart), cost = (r) => r.cost, curYM = U.latest.slice(0, 7);
+    const subs = U.instances.map((_, i) => ({ i, plan: usagePlanOf(i), monthFee: usageMonthFee(i, curYM) })).filter((x) => x.plan.billing === 'subscription' && x.monthFee > 0);
     if (subs.length) {
-      const on = new Set(subs.map((x) => x.i)), rows = U.rows.filter((r) => on.has(r.inst)), fees = subs.reduce((a, x) => a + x.plan.fee, 0);
+      const on = new Set(subs.map((x) => x.i)), rows = U.rows.filter((r) => on.has(r.inst)), fees = subs.reduce((a, x) => a + x.monthFee, 0);
       const val = uSum(rows, ms, A).cost, pace = usageProject(P, uDaily(rows, cost), val, uSum(rows, A, A).cost);
-      add(`Your subscriptions (${money(fees)} a month) have covered <b>${money(val)}</b> of API-equivalent use this month, <b>${uTimes(val / fees)}</b> their fees, and are on pace for <b>${money(pace)}</b> (${uTimes(pace / fees)}) by ${month} ${P.dim}.`,
-        `Plan value: the API-equivalent cost of what each subscription served this month ÷ its monthly fee (set the fees under "Your plans"). Pace: month to date + the daily pace × the days left, where ${U_PACE_DEF}.${subs.some((x) => U.instances[x.i].untracked) ? ' Antigravity\'s fee counts, its use can\'t be (no token counts yet).' : ''}`);
+      const prorated = subs.some((x) => Math.abs(x.monthFee - x.plan.fee) > 0.01);
+      add(`Your subscriptions (${money(fees)}${prorated ? ' this month, pro-rated' : ' a month'}) have covered <b>${money(val)}</b> of API-equivalent use this month, <b>${uTimes(val / fees)}</b> their fees, and are on pace for <b>${money(pace)}</b> (${uTimes(pace / fees)}) by ${month} ${P.dim}.`,
+        `Plan value: the API-equivalent cost of what each subscription served this month ÷ its monthly fee (set plan counts, start dates and fees under "Your plans"). Pace: month to date + the daily pace × the days left, where ${U_PACE_DEF}.${subs.some((x) => U.instances[x.i].untracked) ? ' Antigravity\'s fee counts, its use can\'t be (no token counts yet).' : ''}`);
     } else {
       const mtd = uSum(U.rows, ms, A).cost;
       if (mtd > 0 && P.rateTo >= 2) add(`On pace for <b>${money(usageProject(P, uDaily(U.rows, cost), mtd, uSum(U.rows, A, A).cost))}</b> of API-equivalent use by ${month} ${P.dim} (${money(mtd)} so far).${U.instances.some((x, i) => usagePlanOf(i).billing === 'subscription') ? ' Enter your subscriptions\' fees under <b>Your plans</b> to see what they\'re worth.' : ''}`,
@@ -7680,8 +7779,11 @@
     // 7-day rolling average of the daily total (days before the period count), from the 7th day of data on
     const avg = per.map((_, i) => { const di = P.start + i; if (di < 6) return null; let s = 0; for (let j = di - 6; j <= di; j++) s += dayTot[j]; return s / 7; });
     const cum = []; per.reduce((s, v, i) => (cum[i] = s + v.reduce((a, b) => a + b, 0)), 0);
-    const fees = P.Mx === U_MEASURE.cost && !P.ref ? usageFees() / P.dim : 0;
-    const vals = [0, ...per.map((v) => v.reduce((a, b) => a + b, 0) * k), ...avg.map((v) => (v || 0) * k), P.ref ? 1 : 0, fees];
+    const dayFees = P.Mx === U_MEASURE.cost && !P.ref ? per.map((_, i) => usageAllDayFee(uDate(U.first, P.start + i))) : [];
+    const maxFee = dayFees.length ? Math.max(...dayFees) : 0;
+    const hasFeeStep = dayFees.length > 1 && dayFees.some((v) => Math.abs(v - dayFees[0]) > 1e-6);
+    const fees = dayFees.length ? dayFees.at(-1) : 0;
+    const vals = [0, ...per.map((v) => v.reduce((a, b) => a + b, 0) * k), ...avg.map((v) => (v || 0) * k), P.ref ? 1 : 0, maxFee];
     const sy = makeScale(vals, 'linear', [H - M.bottom, M.top]), yf = P.ref ? uTimes : P.Mx.fmt;
     svgU.setAttribute('viewBox', `0 0 ${W} ${H}`); svgU.setAttribute('width', W); svgU.setAttribute('height', H);
     svgU.setAttribute('aria-label', `${P.Mx.noun} per day over ${P.name}, by ${P.G.noun}`);
@@ -7718,10 +7820,20 @@
       const i = x.di - P.start, y = Math.max(M.top - 4, sy.f(per[i].reduce((a, b) => a + b, 0) * k) - 3);
       svgU.append(svgEl('path', { d: `M${xs(i) - tri},${y - tri * 1.4}L${xs(i) + tri},${y - tri * 1.4}L${xs(i)},${y}Z`, fill: U_SPIKE }));
     }
-    // reference: 1.0 when relative, otherwise what your plans cost per day
-    const refY = P.ref ? sy.f(1) : fees ? sy.f(fees) : null;
+    // reference: 1.0 when relative, otherwise what your plans cost per day (stepped when plan counts change mid-period)
+    const refY = P.ref ? sy.f(1) : maxFee > 0 ? sy.f(fees) : null;
     if (refY != null) {
-      svgU.append(svgEl('line', { x1: x0, x2: x1, y1: refY, y2: refY, stroke: C.ink2, 'stroke-width': 1.25, 'stroke-dasharray': '5 4' }));
+      if (!P.ref && hasFeeStep) {
+        let dPath = `M${x0.toFixed(1)},${sy.f(dayFees[0]).toFixed(1)}`;
+        for (let i = 0; i < dayFees.length; i++) {
+          const yCur = sy.f(dayFees[i]).toFixed(1), xEnd = (x0 + slot * (i + 1)).toFixed(1);
+          if (i > 0 && Math.abs(dayFees[i] - dayFees[i - 1]) > 1e-6) dPath += `V${yCur}`;
+          dPath += `H${xEnd}`;
+        }
+        svgU.append(svgEl('path', { d: dPath, fill: 'none', stroke: C.ink2, 'stroke-width': 1.25, 'stroke-dasharray': '5 4' }));
+      } else {
+        svgU.append(svgEl('line', { x1: x0, x2: x1, y1: refY, y2: refY, stroke: C.ink2, 'stroke-width': 1.25, 'stroke-dasharray': '5 4' }));
+      }
       // its label only where it clears the baseline (the legend names it anyway)
       if (refY < H - M.bottom - 16) svgU.append(svgEl('text', { ...halo(3), x: x1 - 4, y: refY - 4, 'text-anchor': 'end', fill: C.ink2, 'font-size': 10.5, style: num }, P.ref ? '1.0' : `plans ${money(fees)}/day`));
     }
@@ -7735,7 +7847,7 @@
       for (const t of sc2.ticks) { const y = sc2.f(t); if (y >= M.top - 1 && y <= H - M.bottom + 1) svgU.append(svgEl('text', { x: x1 + 6, y: y + 3.5, fill: C.accent, 'font-size': 10.5, style: num }, P.Mx.fmt(t))); }
       svgU.append(svgEl('path', { d: line(cum.map((v, i) => [xs(i), sc2.f(v)])), fill: 'none', stroke: C.accent, 'stroke-width': 2, 'stroke-dasharray': '6 3', 'stroke-linejoin': 'round' }));
     }
-    uGeom = { W, x0, slot, P, per, avg, cum, colors, names, k, hover, top: M.top, bottom: H - M.bottom };
+    uGeom = { W, x0, slot, P, per, avg, cum, colors, names, k, hover, top: M.top, bottom: H - M.bottom, dayFees, hasFeeStep };
     const sw = (c, line) => `<i style="background:${c};${line ? 'width:16px;height:2px;border-radius:0' : 'border-radius:2px'}"></i>`;
     $('usageLegend').innerHTML = names.map((n, i) => `<span>${sw(colors[i])}${esc(n)}</span>`).join('') + `<span title="The average of the 7 days up to each day">${sw(C.ink, true)}7-day average</span>` +
       (S.usageCum ? `<span>${sw(C.accent, true)}Running total (right axis${P.ref ? ', not relative' : ''})</span>` : '') + (refY != null ? `<span>${sw(C.ink2, true)}${P.ref ? '1.0 (the reference)' : 'What your plans cost per day'}</span>` : '') +
@@ -7755,7 +7867,7 @@
     tip.innerHTML = `<div class="t-name">${esc(uDayLong(d))}${P.partial && di === P.A ? ' (so far)' : ''}</div>
       <div class="t-sub">${money(t.cost)} · ${uReqs(t.req, t.turns)} · ${compact(t.tokens)} tokens${U.sessions[di] ? ` · ${count(U.sessions[di])} sessions` : ''}</div>
       ${spike ? `<div class="t-sub" style="color:${U_SPIKE}">▼ Spike: ${spike.base >= 1 ? `${uTimes(spike.cost / spike.base)} a usual day (${money(spike.base)})` : 'after a quiet stretch'}</div>` : ''}
-      <table>${lines || '<tr><td>Nothing this day</td><td></td></tr>'}<tr class="hl"><td>Total</td><td>${val(tot)}</td></tr>${g.avg[i] != null ? `<tr><td>7-day average</td><td>${val(g.avg[i])}</td></tr>` : ''}${S.usageCum ? `<tr><td>Running total</td><td>${esc(f(g.cum[i]))}</td></tr>` : ''}</table>`;
+      <table>${lines || '<tr><td>Nothing this day</td><td></td></tr>'}<tr class="hl"><td>Total</td><td>${val(tot)}</td></tr>${g.avg[i] != null ? `<tr><td>7-day average</td><td>${val(g.avg[i])}</td></tr>` : ''}${S.usageCum ? `<tr><td>Running total</td><td>${esc(f(g.cum[i]))}</td></tr>` : ''}${g.hasFeeStep && g.dayFees?.[i] > 0 ? `<tr><td>Plan budget that day</td><td>${esc(money(g.dayFees[i]))}/day</td></tr>` : ''}</table>`;
     tip.classList.toggle('docked', uTouch);
     tip.style.display = 'block';
     const tr = tip.getBoundingClientRect();
@@ -7851,36 +7963,79 @@
     save(); renderUsage();
   });
 
-  // Your plans: per provider, how you pay and the monthly fee → what this month's use would have cost on the API.
+  // Your plans: per provider, how you pay, plan count (with optional start date) and unit monthly fee → what each month's use would have cost on the API.
   function usagePlans(P) {
-    const A = P.A, ms = Math.max(0, P.mStart), opts = (cur) => `<option value=""${cur ? '' : ' selected'}>— pick —</option>` + PLANS.map(([g, ps]) => `<optgroup label="${esc(g)}">${ps.map(([n, p]) => `<option value="${esc(n)}"${n === cur ? ' selected' : ''}>${esc(n)} — $${p}</option>`).join('')}</optgroup>`).join('') + `<option value="custom"${cur === 'custom' ? ' selected' : ''}>Custom fee</option>`;
+    const A = P.A, ms = Math.max(0, P.mStart), curYM = U.latest.slice(0, 7);
+    const pmFirst = new Date(Date.UTC(+U.latest.slice(0, 4), +U.latest.slice(5, 7) - 2, 1)).toISOString().slice(0, 10);
+    const pmYM = pmFirst.slice(0, 7), pmStart = uIdx(U.first, pmFirst), pmEnd = pmStart + uMonthDays(pmFirst) - 1;
+    const hasPrev = pmStart >= 0 && pmEnd >= pmStart && pmEnd < P.mStart, pmName = uMonthName(pmFirst).slice(0, 3);
+    const opts = (cur) => `<option value=""${cur ? '' : ' selected'}>— pick —</option>` + PLANS.map(([g, ps]) => `<optgroup label="${esc(g)}">${ps.map(([n, p]) => `<option value="${esc(n)}"${n === cur ? ' selected' : ''}>${esc(n)} — $${p}</option>`).join('')}</optgroup>`).join('') + `<option value="custom"${cur === 'custom' ? ' selected' : ''}>Custom fee</option>`;
     const colors = uColors(U_GROUPS.instance, U.instances.map((_, i) => i).sort((a, b) => uSum(U.rows.filter((r) => r.inst === b)).cost - uSum(U.rows.filter((r) => r.inst === a)).cost));
-    let fees = 0, subVal = 0, subProj = 0, paid = 0;
+    let fees = 0, subVal = 0, subProj = 0, paid = 0, prevFees = 0, prevSubVal = 0, prevPaid = 0;
     // every provider in the data, used or not (and Antigravity, even when none of its use was found)
     const body = U.instances.map((inst, i) => {
       const rows = U.rows.filter((r) => r.inst === i), pl = usagePlanOf(i), mtd = uSum(rows, ms, A).cost, none = inst.untracked;
+      const curFee = usageMonthFee(i, curYM), prevFee = hasPrev ? usageMonthFee(i, pmYM) : 0;
+      const prevSpend = hasPrev ? uSum(rows, pmStart, pmEnd).cost : 0;
       const proj = usageProject(P, uDaily(rows, (r) => r.cost), mtd, uSum(rows, A, A).cost);
       const sub = pl.billing === 'subscription', seen = rows.reduce((a, r) => a + r.turns, 0);
-      if (sub && pl.fee) { fees += pl.fee; subVal += mtd; subProj += proj; } else if (pl.billing === 'api') paid += mtd;
-      const value = none ? '<span class="note">not counted</span>' : sub ? (pl.fee ? `<b>${uTimes(mtd / pl.fee)}</b> your fee` : '<span class="note">enter the fee</span>') : pl.billing === 'api' ? `paid ≈ ${money(mtd)}` : '<span class="note">set the billing</span>';
+      if (sub && curFee > 0) { fees += curFee; subVal += mtd; subProj += proj; } else if (pl.billing === 'api') paid += mtd;
+      if (hasPrev) {
+        if (sub && prevFee > 0) { prevFees += prevFee; prevSubVal += prevSpend; }
+        else if (pl.billing === 'api') prevPaid += prevSpend;
+      }
+      const value = none ? '<span class="note">not counted</span>' : sub ? (curFee > 0 ? `<b>${uTimes(mtd / curFee)}</b> your fee` : '<span class="note">enter the fee</span>') : pl.billing === 'api' ? `paid ≈ ${money(mtd)}` : '<span class="note">set the billing</span>';
+      const showChange = sub && (pl.qty > 1 || !!pl.since);
+      const chgHtml = showChange ? `<div class="u-chg"><span>since</span><input type="date" data-f="since" value="${esc(pl.since)}" title="Date this plan count started (leave blank to apply to all months)" /><span>was</span><input type="number" data-f="prevQty" min="0" max="99" step="1" value="${pl.prevQty}" title="Number of plans before that date" /><span>×</span></div>` : '';
+      const feeNote = sub && (pl.qty > 1 || (pl.since && Math.abs(curFee - pl.unitFee) > 0.01))
+        ? ` <span class="note" title="${esc(Math.abs(curFee - pl.fee) > 0.01 ? `Pro-rated for ${uMonthName(U.latest)}: ${money(curFee)}` : `${pl.qty} × ${money(pl.unitFee)} = ${money(curFee)}/mo`)}">= ${money(curFee)}</span>` : '';
+      const prevTip = !hasPrev ? '' : none ? 'No token counts found' : sub && prevFee > 0
+        ? `${pmName}: ${money(prevSpend)} API-equiv ÷ ${money(prevFee)} fee${pl.since && pl.since.startsWith(pmYM) ? ` (pro-rated from ${pl.since}: ${pl.prevQty}× → ${pl.qty}×)` : ''}`
+        : `${pmName}: ${money(prevSpend)}`;
+      const prevCell = hasPrev ? `<td class="n" title="${esc(prevTip)}">${none ? '—' : `${money(prevSpend)}${sub && prevFee > 0 ? ` <span class="note">${uTimes(prevSpend / prevFee)}</span>` : ''}`}</td>` : '';
       return `<tr data-inst="${esc(inst.id)}"><td><i style="background:${colors.get(i)}"></i>${esc(inst.label || inst.id)}${none ? `<span class="u-why">No Antigravity token counts were found on the Mac, so its use isn't counted${seen ? ` (${esc(uPl(seen, 'turn'))} seen)` : ''}; its fee still counts in the totals.</span>` : ''}</td>
         <td><select data-f="billing" title="How you pay for this provider"><option value="subscription"${sub ? ' selected' : ''}>Subscription</option><option value="api"${pl.billing === 'api' ? ' selected' : ''}>Pay as you go</option><option value="unknown"${pl.billing === 'unknown' ? ' selected' : ''}>Unknown</option></select></td>
-        <td>${sub ? `<select data-f="plan" title="${pl.guessed ? 'Guessed from the provider\'s name or your Subscription math plan: pick yours' : 'Your plan with this provider'}">${opts(pl.plan)}</select>${pl.guessed ? ' <span class="note" title="Guessed: pick your plan to confirm">?</span>' : ''}` : '<span class="note">—</span>'}</td>
-        <td class="n">${sub ? `$<input type="number" data-f="fee" min="0" step="1" value="${pl.fee}" title="Monthly fee in US dollars" />` : ''}</td>
-        <td class="n">${none ? '—' : money(mtd)}</td><td class="n" title="${none ? 'No Antigravity token counts were found on the Mac' : sub ? 'API-equivalent so far this month ÷ the monthly fee' : pl.billing === 'api' ? 'Pay as you go: the bill is about the API-equivalent cost (list prices, before any discounts)' : 'Set the billing to see what it\'s worth'}">${value}</td>
-        <td class="n">${none ? '—' : `${money(proj)}${sub && pl.fee ? ` <span class="note">${uTimes(proj / pl.fee)}</span>` : ''}`}</td></tr>`;
+        <td>${sub ? `<select data-f="plan" title="${pl.guessed ? 'Guessed from the provider\'s name or your Subscription math plan: pick yours' : 'Your plan with this provider'}">${opts(pl.plan)}</select>${pl.guessed ? ' <span class="note" title="Guessed: pick your plan to confirm">?</span>' : ''}${chgHtml}` : '<span class="note">—</span>'}</td>
+        <td class="n">${sub ? `<input type="number" data-f="qty" min="1" max="99" step="1" value="${pl.qty}" title="Number of identical subscriptions on this provider (set > 1 to record when a second plan started)" />` : ''}</td>
+        <td class="n">${sub ? `$<input type="number" data-f="fee" min="0" step="1" value="${pl.unitFee}" title="Monthly fee per subscription in US dollars" />${feeNote}` : ''}</td>
+        ${prevCell}<td class="n">${none ? '—' : money(mtd)}</td><td class="n" title="${none ? 'No Antigravity token counts were found on the Mac' : sub ? `API-equivalent so far this month ÷ ${money(curFee)} this month` : pl.billing === 'api' ? 'Pay as you go: the bill is about the API-equivalent cost (list prices, before any discounts)' : 'Set the billing to see what it\'s worth'}">${value}</td>
+        <td class="n">${none ? '—' : `${money(proj)}${sub && curFee > 0 ? ` <span class="note">${uTimes(proj / curFee)}</span>` : ''}`}</td></tr>`;
     }).join('');
-    $('usagePlanTable').innerHTML = `<thead><tr><th>Provider</th><th title="Subscriptions are a flat fee; pay-as-you-go providers bill the tokens">Billing</th><th>Plan</th><th title="Monthly fee in US dollars">Fee / month</th><th title="API-equivalent cost so far this month">This month</th><th title="For subscriptions: API-equivalent this month ÷ fee; for pay as you go: what you've spent">Value</th><th title="${esc(`Month to date + the daily pace × the days left, where ${U_PACE_DEF}`)}">Month-end pace</th></tr></thead><tbody>${body}</tbody>` +
-      `<tfoot><tr><td colspan="3">${fees ? 'All subscriptions' : 'No subscription fees entered yet'}</td><td class="n">${fees ? money(fees) : ''}</td><td class="n">${fees ? money(subVal) : ''}</td><td class="n">${fees ? `<b>${uTimes(subVal / fees)}</b> your fees` : ''}</td><td class="n">${fees ? `${money(subProj)} <span class="note">${uTimes(subProj / fees)}</span>` : ''}</td></tr>` +
-      (paid ? `<tr><td colspan="4">Pay as you go</td><td class="n">${money(paid)}</td><td class="n">paid ≈ ${money(paid)}</td><td></td></tr>` : '') + '</tfoot>';
+    const prevFootSub = hasPrev ? `<td class="n" title="${esc(prevFees ? `${pmName} subscriptions: ${money(prevSubVal)} API-equiv ÷ ${money(prevFees)} fees` : '')}">${prevFees ? `${money(prevSubVal)} <span class="note">${uTimes(prevSubVal / prevFees)}</span>` : ''}</td>` : '';
+    const prevFootPaid = hasPrev ? `<td class="n">${prevPaid ? money(prevPaid) : ''}</td>` : '';
+    $('usagePlanTable').innerHTML = `<thead><tr><th>Provider</th><th title="Subscriptions are a flat fee; pay-as-you-go providers bill the tokens">Billing</th><th>Plan</th><th class="n" title="Number of subscriptions on this provider">Qty</th><th title="Monthly fee per subscription in US dollars (with combined total when Qty > 1)">Fee / mo</th>${hasPrev ? `<th class="n" title="Full previous calendar month (${esc(uMonthName(pmFirst))}), pro-rated if plan count changed mid-month">${esc(pmName)}</th>` : ''}<th title="API-equivalent cost so far this month">This month</th><th title="For subscriptions: API-equivalent this month ÷ fee; for pay as you go: what you've spent">Value</th><th title="${esc(`Month to date + the daily pace × the days left, where ${U_PACE_DEF}`)}">Month-end pace</th></tr></thead><tbody>${body}</tbody>` +
+      `<tfoot><tr><td colspan="4">${fees ? 'All subscriptions' : 'No subscription fees entered yet'}</td><td class="n">${fees ? money(fees) : ''}</td>${prevFootSub}<td class="n">${fees ? money(subVal) : ''}</td><td class="n">${fees ? `<b>${uTimes(subVal / fees)}</b> your fees` : ''}</td><td class="n">${fees ? `${money(subProj)} <span class="note">${uTimes(subProj / fees)}</span>` : ''}</td></tr>` +
+      (paid || prevPaid ? `<tr><td colspan="5">Pay as you go</td>${prevFootPaid}<td class="n">${money(paid)}</td><td class="n">paid ≈ ${money(paid)}</td><td></td></tr>` : '') + '</tfoot>';
   }
   $('usagePlanTable').addEventListener('change', (e) => {
     const t = e.target, id = t.closest('tr')?.dataset.inst, f = t.dataset.f; if (!id || !f) return;
-    const cur = { ...(S.usagePlans?.[id] || {}) };
+    const i = U.instances.findIndex((x) => x.id === id);
+    const prev = i >= 0 ? usagePlanOf(i) : null;
+    const rawMap = S.usagePlans && typeof S.usagePlans === 'object' && !Array.isArray(S.usagePlans) ? S.usagePlans : null;
+    const rawCur = rawMap && Object.hasOwn(rawMap, id) ? rawMap[id] : null;
+    const cur = { ...(rawCur && typeof rawCur === 'object' && !Array.isArray(rawCur) ? rawCur : {}) };
     if (f === 'billing') cur.billing = t.value;
-    else if (f === 'plan') { cur.plan = t.value; const p = U_PLANS.find(([n]) => n === t.value); cur.fee = p ? p[1] : t.value ? cur.fee ?? 0 : 0; }
-    else { cur.fee = Math.max(0, +t.value || 0); if (U_PLANS.find(([n]) => n === cur.plan)?.[1] !== cur.fee) cur.plan = cur.plan || cur.fee ? 'custom' : ''; }
-    if (f !== 'plan' && cur.plan == null) { const i = U.instances.findIndex((x) => x.id === id), pl = usagePlanOf(i); cur.plan = pl.plan; cur.fee ??= pl.fee; }
+    else if (f === 'plan') { cur.plan = t.value; const p = U_PLANS.find(([n]) => n === t.value); cur.fee = p ? p[1] : t.value ? cur.fee ?? prev?.unitFee ?? 0 : 0; }
+    else if (f === 'qty') {
+      const q = Math.max(1, Math.min(99, Math.round(+t.value || 1)));
+      cur.qty = q;
+      if (q > 1 && cur.prevQty == null) cur.prevQty = prev?.qty && prev.qty < q ? prev.qty : 1;
+      if (q === 1 && !cur.since) delete cur.prevQty;
+    } else if (f === 'since') {
+      if (uValidIsoDay(t.value)) {
+        cur.since = t.value;
+        if (cur.prevQty == null) cur.prevQty = (cur.qty ?? prev?.qty ?? 1) > 1 ? 1 : 0;
+      } else {
+        delete cur.since;
+        delete cur.prevQty;
+      }
+    } else if (f === 'prevQty') {
+      cur.prevQty = Math.max(0, Math.min(99, Math.round(+t.value || 0)));
+    } else {
+      cur.fee = Math.max(0, Math.min(100000, +t.value || 0));
+      if (U_PLANS.find(([n]) => n === cur.plan)?.[1] !== cur.fee) cur.plan = cur.plan || cur.fee ? 'custom' : '';
+    }
+    if (f !== 'plan' && cur.plan == null && prev) { cur.plan = prev.plan; cur.fee ??= prev.unitFee; }
     S.usagePlans = { ...S.usagePlans, [id]: cur }; save(); renderUsage();
   });
 
@@ -8097,8 +8252,10 @@
       const sourceUrl = pr.evidence?.sourceUrl;
       const source = typeof sourceUrl === 'string' && /^https:\/\//i.test(sourceUrl)
         ? `<a href="${esc(sourceUrl)}" target="_blank" rel="noopener">${esc(pr.sourceLabel)}</a>` : esc(pr.sourceLabel);
-      subBlock = `<div class="t-cmp" style="padding-top:6px"><div style="font-variant-numeric:tabular-nums">Plan $: <b>${esc(PM.fmtPlanUsd(pr.planCost, est))}</b> · % of week: <b>${esc(PM.fmtPct(pr.pctSelected, est))}</b></div>` +
-        `<div class="note" style="font-variant-numeric:tabular-nums">${Number.isFinite(pr.tasksPerWeek) ? 'Plan capacity: ' + esc(PM.fmtTasksWk(pr.tasksPerWeek, est)) + ' ' + capUnit : 'Weekly quota unverified'}${pr.hasSubCap ? ' (50% cap)' : ''} · ${esc(pr.poolLabel)}</div>` +
+      const multiPct = pr.count > 1 && Number.isFinite(pr.singlePctSelected) ? ` (${esc(PM.fmtPct(pr.singlePctSelected, est))} of 1 plan)` : '';
+      const multiCap = pr.count > 1 && Number.isFinite(pr.singleTasksPerWeek) ? ` (${esc(PM.fmtTasksWk(pr.singleTasksPerWeek, est))} per plan)` : '';
+      subBlock = `<div class="t-cmp" style="padding-top:6px"><div style="font-variant-numeric:tabular-nums">Plan $: <b>${esc(PM.fmtPlanUsd(pr.planCost, est))}</b> · % of week: <b>${esc(PM.fmtPct(pr.pctSelected, est))}</b>${multiPct}</div>` +
+        `<div class="note" style="font-variant-numeric:tabular-nums">${Number.isFinite(pr.tasksPerWeek) ? 'Plan capacity: ' + esc(PM.fmtTasksWk(pr.tasksPerWeek, est)) + ' ' + capUnit + multiCap : 'Weekly quota unverified'}${pr.hasSubCap ? ' (50% cap)' : ''} · ${esc(pr.poolLabel)}</div>` +
         (pr.hasSubCap ? `<div class="note" style="font-variant-numeric:tabular-nums">Shared limit: ${esc(PM.fmtPlanUsd(pr.planCostShared))} (${esc(PM.fmtPct(pr.pctShared))}) · Fable-only 50% cap: ${esc(PM.fmtPlanUsd(pr.planCostOwn))} (${esc(PM.fmtPct(pr.pctOwn))}) — active: <b>${pr.fableCapMode === 'own' ? 'Fable-only' : 'Shared limit'}</b></div>` : '') +
         (pr.caveat ? `<div class="note">${esc(pr.caveat)}</div>` : pr.note ? `<div class="note">${esc(pr.note)}</div>` : '') +
         `<div class="note">Source: ${source} · ${esc(pr.dataDate || '')}${pr.staleSince ? ' · last-known observation' : ''}</div></div>`;
@@ -8645,11 +8802,13 @@
     });
     $('presetEntryBtn').addEventListener('click', () => {
       subFeeErrors = {};
+      subCountErrors = {};
       subProfile = PM.getExampleProfile(PLAN_CAT, 'entry', subProfile.estimate);
       saveSubProfile(); render();
     });
     $('presetHeavyBtn').addEventListener('click', () => {
       subFeeErrors = {};
+      subCountErrors = {};
       subProfile = PM.getExampleProfile(PLAN_CAT, 'heavy', subProfile.estimate);
       saveSubProfile(); render();
     });

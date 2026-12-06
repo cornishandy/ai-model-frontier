@@ -482,10 +482,10 @@ test('10. Local profile persistence, sanitization & malformed-storage recovery',
     estimate: false,
   }, CAT);
   const loaded = PM.loadLocalProfile(fakeStorage, CAT);
-  assert.deepEqual(loaded.plans.anthropic, { id: 'claude_max_20x', fee: 185.5 });
-  assert.deepEqual(loaded.plans.openai, { id: 'chatgpt_pro_20x', fee: 0 });
-  assert.deepEqual(loaded.plans.google, { id: 'google_ai_pro_us', fee: null });
-  assert.deepEqual(loaded.plans.xai, { id: 'none', fee: null });
+  assert.deepEqual(loaded.plans.anthropic, { id: 'claude_max_20x', count: 1, fee: 185.5 });
+  assert.deepEqual(loaded.plans.openai, { id: 'chatgpt_pro_20x', count: 1, fee: 0 });
+  assert.deepEqual(loaded.plans.google, { id: 'google_ai_pro_us', count: 1, fee: null });
+  assert.deepEqual(loaded.plans.xai, { id: 'none', count: 1, fee: null });
   assert.equal(loaded.use, 0.75);
   assert.equal(loaded.fableCap, 'own');
   assert.equal(loaded.estimate, false);
@@ -523,4 +523,46 @@ test('11. Turn-cost axes (T3 Code & personal usage) are price-eligible across Pl
   assert.equal(scrubbedImplicit.autoBasePts, undefined);
   const scrubbedExplicit = PM.scrubSet({ x: 'costPerTask', y: 'myUsageCostPerTurn', autoPts: { myUsageCostPerTurn: 0.25 }, autoBasePts: 0.25 });
   assert.equal(scrubbedExplicit.autoBasePts, 0.25);
+});
+
+test('12. Multiple identical subscriptions (e.g. 2x Claude Ultra) scale total fee, halve % of week, double capacity, hold unit Plan $ steady at equal use', () => {
+  assert.deepEqual(PM.parseCountInput(''), { ok: true, count: 1 });
+  assert.deepEqual(PM.parseCountInput('2'), { ok: true, count: 2 });
+  assert.deepEqual(PM.parseCountInput('0'), { ok: false, count: null });
+  assert.deepEqual(PM.parseCountInput('1.5'), { ok: false, count: null });
+  assert.deepEqual(PM.parseCountInput('100'), { ok: false, count: null });
+  assert.deepEqual(PM.parseCountInput('abc'), { ok: false, count: null });
+
+  const oneProf = PM.getExampleProfile(CAT, 'heavy', true);
+  const twoProf = PM.sanitizeProfile({
+    ...oneProf,
+    plans: { ...oneProf.plans, anthropic: { id: 'claude_max_20x', count: 2, fee: null } },
+  }, CAT);
+  assert.equal(twoProf.plans.anthropic.count, 2);
+
+  const fable = { id: 'fable-xhigh', family: 'claude-fable-5-2', effort: 'xhigh', creatorSlug: 'anthropic', costPerTask: 14.83, t3CostPerTurn: 2.12593 };
+  const p1 = PM.priceTask(CAT, fable, oneProf, { price: 'plan', apiCost: fable.t3CostPerTurn });
+  const p2 = PM.priceTask(CAT, fable, twoProf, { price: 'plan', apiCost: fable.t3CostPerTurn });
+  assert.equal(p2.count, 2);
+  assert.equal(p2.feePerSub, 200);
+  assert.equal(p2.fee, 400);
+  assert.ok(Math.abs(p2.planCost - p1.planCost) < 1e-12, 'Unit Plan $ holds steady at identical utilization');
+  assert.ok(Math.abs(p2.pctSelected - p1.pctSelected / 2) < 1e-12, '% of combined week halves');
+  assert.ok(Math.abs(p2.singlePctSelected - p1.pctSelected) < 1e-12, 'single-plan % preserved');
+  assert.ok(Math.abs(p2.tasksPerWeek - p1.tasksPerWeek * 2) < 1e-9, 'Turns/wk capacity doubles');
+  assert.ok(p2.poolLabel.startsWith('2× '), 'poolLabel shows 2x multiplier');
+
+  // At 50% utilization across 2 plans (one plan idle), unit Plan $ doubles
+  const halfUse = PM.priceTask(CAT, fable, { ...twoProf, use: 0.5 }, { price: 'plan', apiCost: fable.t3CostPerTurn });
+  assert.ok(Math.abs(halfUse.planCost - p1.planCost * 2) < 1e-12, '50% use doubles unit Plan $');
+
+  // Legacy saved profiles without count migrate cleanly to count: 1; none plan resets count to 1
+  const migrated = PM.sanitizeProfile({ plans: { anthropic: { id: 'claude_max_20x', fee: 200 }, xai: { id: 'none', count: 3, fee: 100 } } }, CAT);
+  assert.equal(migrated.plans.anthropic.count, 1);
+  assert.equal(migrated.plans.xai.count, 1);
+
+  // Count/plan-derived unexplicit autoBasePts is stripped from public saved sets on plan/pct Y axes, while explicit autoPts and API sets survive
+  assert.equal(PM.scrubSet({ x: 'intelligence', y: 't3CostPerTurn', price: 'pct', autoPts: {}, autoBasePts: 0.04 }).autoBasePts, undefined);
+  assert.equal(PM.scrubSet({ x: 'intelligence', y: 't3CostPerTurn', price: 'pct', autoPts: { t3CostPerTurn: 0.04 }, autoBasePts: 0.04 }).autoBasePts, 0.04);
+  assert.equal(PM.scrubSet({ x: 'intelligence', y: 'costPerTask', price: 'api', autoPts: {}, autoBasePts: 0.5 }).autoBasePts, 0.5);
 });
