@@ -17,6 +17,8 @@
 
   const PLANS_STORAGE_KEY = 'aa-charts:plans-v1';
   const PRICE_MODES = ['api', 'plan', 'pct'];
+  const DATA_SOURCES = ['auto', 'priors', 'rap'];
+  const DATA_SOURCE_LABELS = { auto: 'Combined', priors: 'Priors', rap: 'Real API Pricing' };
   const LEGACY_AXES = new Set(['planCost', 'planTasks']);
   const PRICE_ELIGIBLE_METRICS = new Set(['costPerTask', 'myCost', 't3CostPerTurn', 'myUsageCostPerTurn']);
   const UTIL_STEPS = [1, 0.75, 0.5, 0.25];
@@ -103,6 +105,7 @@
       use: 1,
       fableCap: 'shared',
       estimate: !!publicDefaultEstimates,
+      source: 'auto',
     };
   }
 
@@ -134,7 +137,8 @@
     const use = UTIL_STEPS.includes(Number(raw.use)) ? Number(raw.use) : 1;
     const fableCap = raw.fableCap === 'own' ? 'own' : 'shared';
     const estimate = typeof raw.estimate === 'boolean' ? raw.estimate : !!publicDefaultEstimates;
-    return { plans, use, fableCap, estimate };
+    const source = DATA_SOURCES.includes(raw.source) ? raw.source : 'auto';
+    return { plans, use, fableCap, estimate, source };
   }
 
   function loadLocalProfile(storage, catalog, publicDefaultEstimates = PUBLIC_DEFAULT_ESTIMATES) {
@@ -205,12 +209,37 @@
     return PRICE_ELIGIBLE_METRICS.has(metricKey);
   }
 
+  function getAllowanceTable(catalog, rawSource = 'auto') {
+    const source = DATA_SOURCES.includes(rawSource) ? rawSource : 'auto';
+    if (source === 'priors') {
+      const table = catalog?.allowancesBySource?.priors;
+      if (table && typeof table === 'object' && !Array.isArray(table)) {
+        return { source: 'priors', label: DATA_SOURCE_LABELS.priors, available: true, allowances: table };
+      }
+      return { source: 'priors', label: DATA_SOURCE_LABELS.priors, available: false, allowances: {} };
+    }
+    if (source === 'rap') {
+      const table = catalog?.allowancesBySource?.rap;
+      if (table && typeof table === 'object' && !Array.isArray(table)) {
+        return { source: 'rap', label: DATA_SOURCE_LABELS.rap, available: true, allowances: table };
+      }
+      if (!catalog?.refresh && catalog?.allowances && typeof catalog.allowances === 'object') {
+        return { source: 'rap', label: DATA_SOURCE_LABELS.rap, available: true, allowances: catalog.allowances };
+      }
+      return { source: 'rap', label: DATA_SOURCE_LABELS.rap, available: false, allowances: {} };
+    }
+    return { source: 'auto', label: DATA_SOURCE_LABELS.auto, available: true, allowances: catalog?.allowances || {} };
+  }
+
   // Single exact lookup + calculation from compiled PLAN_ALLOWANCES.
   function priceTask(catalog, model, profile, opts = {}) {
     const mode = PRICE_MODES.includes(opts.price) ? opts.price : 'plan';
     const basis = opts.basis || 'aa';
     const nowMs = parseNowMs(opts.now);
     const apiCost = hasOwn(opts, 'apiCost') ? opts.apiCost : model?.costPerTask;
+    const dataSource = DATA_SOURCES.includes(opts.source)
+      ? opts.source
+      : (DATA_SOURCES.includes(profile?.source) ? profile.source : 'auto');
 
     if (!(apiCost > 0) || !Number.isFinite(apiCost)) {
       return {
@@ -251,13 +280,23 @@
     }
 
     const key = `${planId}::${model.family}`;
-    const row = hasOwn(catalog?.allowances, key) ? catalog.allowances[key] : null;
-    if (!row) {
+    const tbl = getAllowanceTable(catalog, dataSource);
+    if (!tbl.available) {
       return {
         mode, omitted: true, status: 'missing_allowance', reasonCode: 'missing_allowance',
-        shortReason: `No audited data on ${plan.name}`,
-        reason: `Missing audited allowance for ${model.familyName || model.name || model.family} on ${plan.name}`,
-        val: null, apiCost, plan, lane: null, comparable: false, poolKey: null, weeklyPoolKey: null,
+        shortReason: `No ${tbl.label} data in snapshot`,
+        reason: `This snapshot does not include separate ${tbl.label} subscription data`,
+        val: null, apiCost, plan, lane: null, comparable: false, poolKey: null, weeklyPoolKey: null, dataSource,
+      };
+    }
+    const row = hasOwn(tbl.allowances, key) ? tbl.allowances[key] : null;
+    if (!row) {
+      const srcPrefix = dataSource === 'priors' ? 'Priors' : dataSource === 'rap' ? 'Real API Pricing' : 'audited';
+      return {
+        mode, omitted: true, status: 'missing_allowance', reasonCode: 'missing_allowance',
+        shortReason: `No ${srcPrefix} data on ${plan.name}`,
+        reason: `Missing ${srcPrefix} allowance for ${model.familyName || model.name || model.family} on ${plan.name}`,
+        val: null, apiCost, plan, lane: null, comparable: false, poolKey: null, weeklyPoolKey: null, dataSource,
       };
     }
 
@@ -311,7 +350,7 @@
           mark:estLane === 2 ? 'bead_ring' : 'solid', poolKey:'plan_usd|' + basis, poolLabel:count > 1 ? `${count}× ${plan.name}` : plan.name,
           weeklyPoolKey:null, sourceClass:'price_ratio', sourceLabel:estimate.source === 'rap' ? 'Real API Pricing plan-price' : 'Priors plan-price',
           confidence:estimate.confidence, dataDate:estimate.dataDate, evidence:estimate.evidence,
-          note:estimate.evidence?.note, staleSince:estimate.staleSince || null};
+          note:estimate.evidence?.note, staleSince:estimate.staleSince || null, dataSource};
       }
     }
     if (!weeklyAvailable && (estimate || catalog.refresh)) {
@@ -419,6 +458,7 @@
       mark: row.lane === 2 ? 'bead_ring' : 'solid',
       sourceClass: row.sourceClass,
       sourceLabel: formatSourceLabel(row.sourceClass, row),
+      dataSource,
       confidence: row.confidence,
       dataDate: row.dataDate,
       staleSince: row.staleSince || null,
@@ -618,12 +658,14 @@
         return r
           .replace(/^Claude Pro offer ended Nov 16$/i, 'Pro offer ended Nov 16')
           .replace(/^No (.+) plan selected$/i, 'No $1 plan')
-          .replace(/^No audited data on /i, 'No data: ');
+          .replace(/^No (?:Priors|Real API Pricing) data in snapshot$/i, 'Source unavailable')
+          .replace(/^No (?:audited|Priors|Real API Pricing) data on /i, 'No data: ');
       }
       return r
         .replace(/^Claude Pro offer ended Nov 16$/i, 'Offer ended')
         .replace(/^No (.+) plan selected$/i, 'No $1 plan')
-        .replace(/^No audited data on /i, 'No data: ');
+        .replace(/^No (?:Priors|Real API Pricing) data in snapshot$/i, 'No source')
+        .replace(/^No (?:audited|Priors|Real API Pricing) data on /i, 'No data: ');
     };
 
     const renderGroup = (g, keepCount, tier) => {
@@ -935,9 +977,9 @@
   }
 
   return {
-    PUBLIC_DEFAULT_ESTIMATES, PLANS_STORAGE_KEY, PRICE_MODES, LEGACY_AXES, PRICE_ELIGIBLE_METRICS, UTIL_STEPS, LAB_ORDER,
+    PUBLIC_DEFAULT_ESTIMATES, PLANS_STORAGE_KEY, PRICE_MODES, DATA_SOURCES, DATA_SOURCE_LABELS, LEGACY_AXES, PRICE_ELIGIBLE_METRICS, UTIL_STEPS, LAB_ORDER,
     DISCLOSURES, SNAPSHOT_SCHEMA,
-    normalizeLab, labName, getPlan, parseFeeInput, parseCountInput, normalizeCount, fmtFeeEcho,
+    normalizeLab, labName, getPlan, getAllowanceTable, parseFeeInput, parseCountInput, normalizeCount, fmtFeeEcho,
     getExampleProfile, sanitizeProfile, loadLocalProfile, saveLocalProfile,
     resolveInitialPrice, switchFromLegacyAxes, hasActiveLegacyAxis, isPriceEligibleAxis,
     priceTask, formatSourceLabel, formatPoolLabel, evaluateComparison,

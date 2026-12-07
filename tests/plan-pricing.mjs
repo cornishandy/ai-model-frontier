@@ -566,3 +566,23 @@ test('12. Multiple identical subscriptions (e.g. 2x Claude Ultra) scale total fe
   assert.equal(PM.scrubSet({ x: 'intelligence', y: 't3CostPerTurn', price: 'pct', autoPts: { t3CostPerTurn: 0.04 }, autoBasePts: 0.04 }).autoBasePts, 0.04);
   assert.equal(PM.scrubSet({ x: 'intelligence', y: 'costPerTask', price: 'api', autoPts: {}, autoBasePts: 0.5 }).autoBasePts, 0.5);
 });
+
+test('13. Subscription data source selection (auto / priors / rap) persists cleanly and handles seed-only catalogs', () => {
+  const def = PM.getExampleProfile(CAT, 'heavy', true);
+  assert.equal(def.source, 'auto');
+  assert.equal(PM.sanitizeProfile({ ...def, source: 'priors' }, CAT).source, 'priors');
+  assert.equal(PM.sanitizeProfile({ ...def, source: 'rap' }, CAT).source, 'rap');
+  assert.equal(PM.sanitizeProfile({ ...def, source: 'bogus' }, CAT).source, 'auto');
+
+  // Seed catalog (no refresh / no allowancesBySource): auto & rap work, priors reports unavailable in snapshot
+  assert.equal(PM.getAllowanceTable(CAT, 'auto').available, true);
+  assert.equal(PM.getAllowanceTable(CAT, 'rap').available, true);
+  assert.equal(PM.getAllowanceTable(CAT, 'priors').available, false);
+  const fable = MODELS[0];
+  const rRap = PM.priceTask(CAT, fable, { ...def, source: 'rap' }, { price: 'plan', now: CLOCK });
+  assert.equal(rRap.omitted, false);
+  assert.equal(rRap.dataSource, 'rap');
+  const rPri = PM.priceTask(CAT, fable, { ...def, source: 'priors' }, { price: 'plan', now: CLOCK });
+  assert.equal(rPri.omitted, true);
+  assert.match(rPri.shortReason, /No Priors data in snapshot/i);
+});

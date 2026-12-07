@@ -184,3 +184,58 @@ test('second publication advances one seller with other sources offline and pres
   assert.equal(q.val,observation.priceRatio*(187.5/200));
   assert.equal(q.dataDate,dataDate);
 });
+
+test('allowancesBySource preserves independent RAP and Priors catalogs alongside the merged default', async () => {
+  const ultra = 'google_ai_ultra_20x_us', neonFam = 'gemini-4-neon', neonKey = `${ultra}::${neonFam}`;
+  const gPlan = { id: ultra, lab: 'google', name: 'Google AI Ultra 20x', short: 'Ultra 20x', fee: 199.99 };
+  const rapNeon = {
+    planId: ultra, lab: 'google', family: neonFam, allowanceWk: 1751.68, period: 'week', weeks: 4,
+    pool: 'google_pro_pool', subCap: 1, status: 'active', reasonCode: 'ok', sourceClass: 'measured',
+    lane: 1, confidence: 'medium', dataDate: '2026-11-25', evidence: { sourceUrl: 'https://github.com/Fei2411/real-api-pricing' },
+  };
+  const priorsNeon = {
+    planId: ultra, lab: 'google', family: neonFam, priceRatio: 0.02081727, observedFee: 199.99,
+    confidence: 'preliminary', dataDate: '2026-11-18', flags: { preliminary: true },
+    evidence: { sourceUrl: 'https://mypriors.com' },
+  };
+  const feeds = adapters({
+    rap: async () => feed({ [ultra]: gPlan }, { [neonKey]: rapNeon }),
+    priors: async () => feed({ [pro]: plan, [ultra]: gPlan }, { [key]: observation, [neonKey]: priorsNeon }),
+    openai: async () => feed({ [pro]: plan }),
+    google: async () => feed({ [ultra]: gPlan }),
+  });
+  const state = await collectSources(initial(), feeds, options);
+  const { catalog } = buildCatalogs(state);
+  assert.ok(catalog.allowancesBySource?.rap && catalog.allowancesBySource?.priors);
+
+  const neonModel = { family: neonFam, lab: 'google', costPerTask: 2.070771 };
+  const astraModel = { family, lab: 'openai', costPerTask: 2.271328 };
+  const heavyAuto = pm.getExampleProfile(catalog, 'heavy', true);
+  const heavyPriors = { ...heavyAuto, source: 'priors' };
+  const heavyRap = { ...heavyAuto, source: 'rap' };
+
+  // Neon: Combined picks RAP ($1751.68/wk -> ~$0.059), Priors picks preliminary ($2401.73/wk -> ~$0.043), RAP picks RAP
+  const neonAuto = pm.priceTask(catalog, neonModel, heavyAuto, { price: 'plan' });
+  const neonPriors = pm.priceTask(catalog, neonModel, heavyPriors, { price: 'plan' });
+  const neonRap = pm.priceTask(catalog, neonModel, heavyRap, { price: 'plan' });
+  assert.ok(Math.abs(neonAuto.allowanceWk - 1751.68) < 0.1);
+  assert.ok(Math.abs(neonRap.allowanceWk - 1751.68) < 0.1);
+  assert.ok(Math.abs(neonPriors.allowanceWk - (199.99 / (4 * 0.02081727))) < 0.5);
+  assert.equal(neonPriors.lane, 2);
+  assert.equal(neonAuto.lane, 1);
+
+  // Astra: Combined & Priors have it; RAP-only omits cleanly with RAP-specific reason
+  assert.equal(pm.priceTask(catalog, astraModel, heavyAuto, { price: 'plan' }).omitted, false);
+  assert.equal(pm.priceTask(catalog, astraModel, heavyPriors, { price: 'plan' }).omitted, false);
+  const astraRap = pm.priceTask(catalog, astraModel, heavyRap, { price: 'plan' });
+  assert.equal(astraRap.omitted, true);
+  assert.equal(astraRap.reasonCode, 'missing_allowance');
+  assert.match(astraRap.shortReason, /Real API Pricing/);
+
+  // Seller withdrawal overrides all three sources
+  const withdrawn = { planId: pro, lab: 'openai', family, dataDate: '2026-12-03', status: 'retired', evidence: { sourceUrl: 'https://openai.com/' } };
+  const afterWd = buildCatalogs(await collectSources(state, adapters({ openai: async () => feed({ [pro]: plan }, { [key]: withdrawn }) }), { today: '2026-12-06' })).catalog;
+  for (const src of ['auto', 'priors', 'rap']) {
+    assert.equal(pm.priceTask(afterWd, astraModel, { ...heavyAuto, source: src }, { price: 'plan' }).reasonCode, 'withdrawn_model');
+  }
+});

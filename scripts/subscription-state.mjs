@@ -359,6 +359,16 @@ export function buildCatalogs(state) {
         dataDate:r.dataDate, confidence:r.confidence, evidence:r.evidence, staleSince:r.staleSince};
     }
   }
+  const rapAllowances = structuredClone(catalog.allowances);
+  const hasPriorsRows = Object.keys(sources.priors?.rows || {}).length > 0;
+  const priorsAllowances = hasPriorsRows ? {} : null;
+  if (priorsAllowances) {
+    for (const [key, r] of Object.entries(rapAllowances)) {
+      if (['expired','retired','withdrawn'].includes(r.status)) {
+        priorsAllowances[key] = structuredClone(r);
+      }
+    }
+  }
   for (const [key, record] of Object.entries(sources.priors?.rows || {})) {
     const row = staleRecord(record, sources.priors);
     const existing = catalog.allowances[key];
@@ -366,8 +376,9 @@ export function buildCatalogs(state) {
     if (!(positive(row.priceRatio) && positive(row.observedFee))) continue;
     const plan = catalog.plans[row.planId];
     const promoted = promotePriorsRow(row, plan);
+    if (priorsAllowances) priorsAllowances[key] = promoted;
     if (shouldPriorsWin(existing, promoted)) {
-      catalog.allowances[key] = promoted;
+      catalog.allowances[key] = structuredClone(promoted);
     }
   }
   // Seller withdrawal ends eligibility even if an empirical feed keeps its last
@@ -376,10 +387,14 @@ export function buildCatalogs(state) {
     const seller = sources[lab];
     for (const [key, row] of Object.entries(seller?.rows || {})) {
       if (['retired','expired','withdrawn'].includes(row.status)) {
-        catalog.allowances[key] = staleRecord(row, seller);
+        const withdrawn = staleRecord(row, seller);
+        catalog.allowances[key] = withdrawn;
+        rapAllowances[key] = structuredClone(withdrawn);
+        if (priorsAllowances) priorsAllowances[key] = structuredClone(withdrawn);
       }
     }
   }
+  catalog.allowancesBySource = { rap: rapAllowances, priors: priorsAllowances };
   const id = digest(state);
   catalog.catalogDate = evidenceDates.sort().at(-1);
   catalog.sourceRevision = sources.rap?.revision || catalog.sourceRevision;

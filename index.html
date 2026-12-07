@@ -948,7 +948,8 @@
     display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; flex-wrap: wrap;
     margin: 0 0 10px; padding-bottom: 9px; border-bottom: 1px solid var(--border);
   }
-  .sub-price-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .sub-price-left { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
+  .sub-price-group { display: inline-flex; align-items: center; gap: 8px; }
   .sub-price-right { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 1 1 auto; flex-wrap: wrap; }
   .sub-lens-label { font-size: 11.5px; font-weight: 600; color: var(--ink-2); letter-spacing: .01em; }
   .sub-seg {
@@ -1107,19 +1108,19 @@
   @media (max-width: 640px) {
     .plans-pop {
       position: fixed; left: 0 !important; right: 0 !important; bottom: 0 !important; top: auto !important;
-      width: 100%; max-width: 100%; max-height: 96dvh;
-      border-radius: 16px 16px 0 0; padding: 10px 12px calc(22px + env(safe-area-inset-bottom));
+      width: 100%; max-width: 100%; max-height: 98dvh;
+      border-radius: 16px 16px 0 0; padding: 8px 12px calc(18px + env(safe-area-inset-bottom));
     }
     .pop-head { margin-bottom: 4px; }
-    .pop-presets { margin-bottom: 5px; }
-    .lab-hdr { margin-bottom: 3px; }
-    .lab-grid { gap: 4px; margin-bottom: 6px; }
-    .pop-section { padding-top: 6px; margin-top: 6px; }
-    .pop-sec-label { margin-bottom: 4px; }
-    .toggle-hint { font-size: 11px; line-height: 1.3; }
-    .live-readout { margin-top: 6px; padding: 6px 8px; font-size: 11.5px; line-height: 1.32; }
-    .live-readout .lr-sub { font-size: 11px; }
-    .pop-meta { margin-top: 6px; font-size: 10.5px; line-height: 1.3; }
+    .pop-presets { margin-bottom: 4px; }
+    .lab-hdr { margin-bottom: 2px; }
+    .lab-grid { gap: 4px; margin-bottom: 5px; }
+    .pop-section { padding-top: 5px; margin-top: 5px; }
+    .pop-sec-label { margin-bottom: 3px; font-size: 11px; }
+    .toggle-hint { font-size: 10.5px; line-height: 1.25; }
+    .live-readout { margin-top: 5px; padding: 5px 8px; font-size: 11px; line-height: 1.28; }
+    .live-readout .lr-sub { font-size: 10.5px; }
+    .pop-meta { margin-top: 5px; font-size: 10px; line-height: 1.25; }
     .pop-close, .sub-seg button, .sub-btn, .chip-row button, .toggle-row { min-height: 44px; }
     .toggle-row { align-items: center; }
     .pop-close { width: 44px; min-width: 44px; }
@@ -1312,11 +1313,22 @@
     <div id="hlBar" hidden><button class="chip" id="hlReset">Reset highlights</button></div>
     <div class="sub-price-bar" id="priceBar" hidden>
       <div class="sub-price-left">
-        <span class="sub-lens-label">Price</span>
-        <div class="sub-seg" role="group" aria-label="Price lens" id="priceSeg">
-          <button type="button" data-price="api" aria-pressed="false">API $</button>
-          <button type="button" data-price="plan" aria-pressed="false">Plan $</button>
-          <button type="button" data-price="pct" aria-pressed="false">% of week</button>
+        <div class="sub-price-group">
+          <span class="sub-lens-label">Price</span>
+          <div class="sub-seg" role="group" aria-label="Price lens" id="priceSeg">
+            <button type="button" data-price="api" aria-pressed="false">API $</button>
+            <button type="button" data-price="plan" aria-pressed="false">Plan $</button>
+            <button type="button" data-price="pct" aria-pressed="false">% of week</button>
+          </div>
+        </div>
+        <div class="sub-price-group" id="costBasisGroup">
+          <span class="sub-lens-label" id="costBasisLabel">Cost</span>
+          <div class="sub-seg" role="group" aria-label="Task or turn cost source" id="costBasisSeg">
+            <button type="button" data-cost="costPerTask" aria-pressed="false" title="Artificial Analysis 9-benchmark cost per task">AA's 9</button>
+            <button type="button" data-cost="myCost" aria-pressed="false" title="Cost per task on your selected benchmark mix" hidden>Your mix</button>
+            <button type="button" data-cost="t3CostPerTurn" aria-pressed="false" title="Real-world T3 Code turn cost (all users, Priors — same cost basis as mypriors.com)">T3 Code</button>
+            <button type="button" data-cost="myUsageCostPerTurn" aria-pressed="false" title="Your own T3 Code turn cost (decrypted locally from your private usage gist)">Your T3</button>
+          </div>
         </div>
       </div>
       <div class="sub-price-right">
@@ -1550,6 +1562,14 @@
     <div class="chip-row" id="fableChips" role="group" aria-label="Fable meter">
       <button type="button" data-fable="shared" aria-pressed="true">Shared limit</button>
       <button type="button" data-fable="own" aria-pressed="false">Fable-only (50% cap)</button>
+    </div>
+  </div>
+  <div class="pop-section" id="sourceSec">
+    <div class="pop-sec-label"><span>Subscription data source</span><span id="sourceReadout" style="font-variant-numeric:tabular-nums"></span></div>
+    <div class="chip-row" id="sourceChips" role="group" aria-label="Subscription data source">
+      <button type="button" data-source="auto" aria-pressed="true" title="Default: verified Real API Pricing plus promoted Priors readings">Combined</button>
+      <button type="button" data-source="priors" aria-pressed="false" title="Priors subscription ratios only (matches mypriors.com, e.g. Gemini 4 Neon)">Priors</button>
+      <button type="button" data-source="rap" aria-pressed="false" title="Real API Pricing quota readings only">Real API Pricing</button>
     </div>
   </div>
   <div class="pop-section">
@@ -2985,7 +3005,7 @@
   const savedState = load(STATE_KEY, {});
   const S = { ...DEFAULT_STATE, ...savedState };
   S.price = PM ? PM.resolveInitialPrice({ hasSavedState: hadSavedState, savedPrice: savedState.price }) : 'api';
-  let subProfile = PM ? PM.loadLocalProfile(localStorage, PLAN_CAT, PM.PUBLIC_DEFAULT_ESTIMATES) : { plans: {}, use: 1, fableCap: 'shared', estimate: true };
+  let subProfile = PM ? PM.loadLocalProfile(localStorage, PLAN_CAT, PM.PUBLIC_DEFAULT_ESTIMATES) : { plans: {}, use: 1, fableCap: 'shared', estimate: true, source: 'auto' };
   let subClockOverride = undefined, subLegacyNotice = null, subPopOpen = false, subTasksOpen = false, subTasksChartOpen = true;
   let subFeeErrors = {}, subCountErrors = {}, lastSubRender = null, lastLabelAudit = null, subPubDefaultEstOverride = null, exportCtx = null;
   const saveSubProfile = () => {
@@ -4508,6 +4528,9 @@
     return descOf(k);
   }
   function subCatalogAttributionHtml() {
+    const activeSrc = subProfile?.source && subProfile.source !== 'auto' ? subProfile.source : null;
+    const srcLead = activeSrc === 'priors' ? '<b>Active subscription source: Priors only.</b> '
+      : activeSrc === 'rap' ? '<b>Active subscription source: Real API Pricing only.</b> ' : '';
     if (PLAN_CAT.refresh) {
       const names = {rap:'Real API Pricing',priors:'Priors',openai:'OpenAI',anthropic:'Anthropic',google:'Google',xai:'xAI'};
       const statuses = Object.entries(PLAN_CAT.refresh.sources).map(([name,s]) => {
@@ -4515,10 +4538,10 @@
           s.missing ? 'partial coverage; retained dated records' : 'source date ' + s.date;
         return esc(names[name] || name) + ' · ' + esc(status);
       });
-      return 'Weekly allowances use four weeks per month. Price-ratio estimates use the observed subscription and API prices. ' + statuses.join(' · ') +
+      return srcLead + 'Weekly allowances use four weeks per month. Price-ratio estimates use the observed subscription and API prices. ' + statuses.join(' · ') +
         ' · <a href="https://github.com/Fei2411/real-api-pricing">Real API Pricing</a> and <a href="https://github.com/adamholter/priors">Priors</a> (MIT).';
     }
-    return `${esc(PM.DISCLOSURES.fourWeeks)} Catalog ${esc(PLAN_CAT.catalogDate || '')} (<a href="https://github.com/Fei2411/real-api-pricing" target="_blank" rel="noopener">Real API Pricing</a>, ${esc(PLAN_CAT.license || 'MIT')}, Copyright © 2026 Fei2411).`;
+    return `${srcLead}${esc(PM.DISCLOSURES.fourWeeks)} Catalog ${esc(PLAN_CAT.catalogDate || '')} (<a href="https://github.com/Fei2411/real-api-pricing" target="_blank" rel="noopener">Real API Pricing</a>, ${esc(PLAN_CAT.license || 'MIT')}, Copyright © 2026 Fei2411).`;
   }
   function profileMatchesPreset(prof, presetName) {
     if (!PM) return false;
@@ -4528,14 +4551,16 @@
   }
   function subProfileSummary(prof = subProfile) {
     if (!PM) return 'Example entry';
+    const srcTag = prof.source === 'priors' ? ' · Priors' : prof.source === 'rap' ? ' · RAP' : '';
     const def = PM.getExampleProfile(PLAN_CAT, 'entry', prof.estimate);
     const sameEntry = PM.LAB_ORDER.every((lab) => prof.plans?.[lab]?.id === def.plans[lab].id && PM.normalizeCount(prof.plans?.[lab]?.count) === 1 && prof.plans?.[lab]?.fee == null)
       && prof.use === 1 && prof.fableCap === 'shared';
-    if (sameEntry) return 'Example entry';
+    if (sameEntry) return 'Example entry' + srcTag;
     const active = PM.LAB_ORDER.filter((lab) => prof.plans?.[lab]?.id && prof.plans[lab].id !== 'none');
     const subs = active.reduce((s, lab) => s + PM.normalizeCount(prof.plans[lab]?.count), 0);
     const pct = Math.round((prof.use || 1) * 100);
-    return subs > active.length ? `${active.length}/4 plans (${subs} subs) · ${pct}%` : `${active.length}/4 plans · ${pct}%`;
+    const base = subs > active.length ? `${active.length}/4 plans (${subs} subs) · ${pct}%` : `${active.length}/4 plans · ${pct}%`;
+    return base + srcTag;
   }
   function evalSubItems(models, prof, mode, costKey = 'costPerTask', scoreKey = 'intelligence', xBetter = 'low', yBetter = 'high') {
     const items = models.map((m) => ({
@@ -4765,14 +4790,31 @@
     $('useReadout').textContent = subProfile.use === 1 ? 'Full (100%)' : `${Math.round(subProfile.use * 100)}%`;
     $('useChips').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.use) === subProfile.use)));
     $('fableChips').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fable === subProfile.fableCap)));
+    const activeSource = PM.DATA_SOURCES.includes(subProfile.source) ? subProfile.source : 'auto';
+    $('sourceChips')?.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.source === activeSource)));
+    if ($('sourceReadout')) {
+      const srcTbl = PM.getAllowanceTable(PLAN_CAT, activeSource);
+      const activeRows = srcTbl.available ? Object.values(srcTbl.allowances).filter((r) => r && r.status === 'active').length : 0;
+      const srcDate = activeSource === 'priors' ? PLAN_CAT.refresh?.sources?.priors?.date
+        : activeSource === 'rap' ? (PLAN_CAT.refresh?.sources?.rap?.date || PLAN_CAT.catalogDate)
+        : PLAN_CAT.catalogDate;
+      $('sourceReadout').textContent = !srcTbl.available
+        ? 'Not in this snapshot'
+        : `${activeRows} rows${srcDate ? ` · ${srcDate}` : ''}`;
+    }
     $('estToggle').checked = !!subProfile.estimate;
-    const fableModel = ALL.find((m) => m.family === 'claude-fable-5-2' && m.effort === 'max' && m.costPerTask > 0)
+    const activeCostKey = subAxisKey(S.x) ? S.x : subAxisKey(S.y) ? S.y : 'costPerTask';
+    const unitWord = isTurnCostMetric(activeCostKey) ? 'turn' : 'task';
+    const unitPlural = isTurnCostMetric(activeCostKey) ? 'turns/wk' : 'tasks/wk';
+    const fableModel = ALL.find((m) => m.family === 'claude-fable-5-2' && m.effort === 'max' && m[activeCostKey] > 0)
+      || ALL.find((m) => m.family === 'claude-fable-5-2' && m[activeCostKey] > 0)
       || ALL.find((m) => m.family === 'claude-fable-5-2' && m.costPerTask > 0);
-    const opusModel = ALL.find((m) => m.family === 'claude-opus-5-5' && m.effort === 'xhigh' && m.costPerTask > 0)
+    const opusModel = ALL.find((m) => m.family === 'claude-opus-5-5' && m.effort === 'xhigh' && m[activeCostKey] > 0)
+      || ALL.find((m) => m.family === 'claude-opus-5-5' && m[activeCostKey] > 0)
       || ALL.find((m) => m.family === 'claude-opus-5-5' && m.costPerTask > 0);
     if (fableModel) {
-      const fS = subPriceOf(fableModel, 'costPerTask', { ...subProfile, fableCap: 'shared' }, 'plan');
-      const fO = subPriceOf(fableModel, 'costPerTask', { ...subProfile, fableCap: 'own' }, 'plan');
+      const fS = subPriceOf(fableModel, activeCostKey, { ...subProfile, fableCap: 'shared' }, 'plan');
+      const fO = subPriceOf(fableModel, activeCostKey, { ...subProfile, fableCap: 'own' }, 'plan');
       $('fableDualReadout').textContent = (!fS.omitted && fS.hasSubCap)
         ? `Shared ${PM.fmtPlanUsd(fS.planCost)} (${PM.fmtPct(fS.pctShared)}) · 50% cap ${PM.fmtPlanUsd(fO.planCost)} (${PM.fmtPct(fO.pctOwn)})`
         : 'Applies on Claude Max 5x / 20x';
@@ -4785,11 +4827,12 @@
       return p && c > 1 ? `${l.label} ${c}×$${PM.fmtFeeEcho(feeEa)} = $${PM.fmtFeeEcho(feeEa * c)}/mo` : null;
     }).filter(Boolean);
     const multiLine = multiLabs.length ? `<div class="lr-sub">Combined pool: ${esc(multiLabs.join(' · '))} (unit Plan $ holds steady at equal use; % of wk halves, capacity multiplies)</div>` : '';
-    const opusRes = opusModel ? subPriceOf(opusModel, 'costPerTask', subProfile, 'plan') : null;
-    const fableRes = fableModel ? subPriceOf(fableModel, 'costPerTask', subProfile, 'plan') : null;
-    const lineOpus = opusRes ? `<div class="lr-sub">Opus 5.5 xhigh: ${opusRes.omitted ? esc(opusRes.shortReason) : `${PM.fmtPlanUsd(opusRes.planCost, opusRes.isLane2)} / task (${PM.fmtPct(opusRes.pctSelected, opusRes.isLane2)} of wk · capacity ${PM.fmtTasksWk(opusRes.tasksPerWeek, opusRes.isLane2)} tasks/wk)`}</div>` : '';
-    const lineFable = fableRes ? `<div class="lr-sub">Fable 5.2 max: ${fableRes.omitted ? esc(fableRes.shortReason) : `${PM.fmtPlanUsd(fableRes.planCost, fableRes.isLane2)} / task (${PM.fmtPct(fableRes.pctSelected, fableRes.isLane2)} of wk · capacity ${PM.fmtTasksWk(fableRes.tasksPerWeek, fableRes.isLane2)} tasks/wk${fableRes.hasSubCap ? `, 50% cap · ${subProfile.fableCap === 'own' ? 'Fable-only' : 'Shared limit'}` : ''})`}</div>` : '';
-    $('liveReadout').innerHTML = `<div class="lr-title">Live cost at ${Math.round(subProfile.use * 100)}% use (plan capacity stays fixed)</div>${multiLine}${lineOpus}${lineFable}`;
+    const opusRes = opusModel ? subPriceOf(opusModel, activeCostKey, subProfile, 'plan') : null;
+    const fableRes = fableModel ? subPriceOf(fableModel, activeCostKey, subProfile, 'plan') : null;
+    const lineOpus = opusRes ? `<div class="lr-sub">Opus 5.5 xhigh: ${opusRes.omitted ? esc(opusRes.shortReason) : `${PM.fmtPlanUsd(opusRes.planCost, opusRes.isLane2)} / ${unitWord} (${PM.fmtPct(opusRes.pctSelected, opusRes.isLane2)} of wk · capacity ${PM.fmtTasksWk(opusRes.tasksPerWeek, opusRes.isLane2)} ${unitPlural})`}</div>` : '';
+    const lineFable = fableRes ? `<div class="lr-sub">Fable 5.2 max: ${fableRes.omitted ? esc(fableRes.shortReason) : `${PM.fmtPlanUsd(fableRes.planCost, fableRes.isLane2)} / ${unitWord} (${PM.fmtPct(fableRes.pctSelected, fableRes.isLane2)} of wk · capacity ${PM.fmtTasksWk(fableRes.tasksPerWeek, fableRes.isLane2)} ${unitPlural}${fableRes.hasSubCap ? `, 50% cap · ${subProfile.fableCap === 'own' ? 'Fable-only' : 'Shared limit'}` : ''})`}</div>` : '';
+    const srcTitleNote = activeSource === 'priors' ? ' · Priors' : activeSource === 'rap' ? ' · Real API Pricing' : '';
+    $('liveReadout').innerHTML = `<div class="lr-title">Live cost at ${Math.round(subProfile.use * 100)}% use${srcTitleNote} (plan capacity stays fixed)</div>${multiLine}${lineOpus}${lineFable}`;
     $('popMeta').innerHTML = subCatalogAttributionHtml();
   }
   function renderTasksPanel(chosenModels) {
@@ -4869,8 +4912,21 @@
     $('priceSeg').querySelectorAll('button').forEach((btn) => {
       btn.setAttribute('aria-pressed', String(!leg && btn.dataset.price === S.price));
     });
-    $('plansSummary').textContent = subProfileSummary(subProfile);
     const activeCostKey = subAxisKey(S.x) ? S.x : subAxisKey(S.y) ? S.y : 'costPerTask';
+    const costSeg = $('costBasisSeg');
+    if (costSeg) {
+      const showMix = S.basis !== 'aa' || activeCostKey === 'myCost';
+      const hasT3 = ALL.some((m) => !m.deprecated && Number.isFinite(m.t3CostPerTurn));
+      const hasMyT3 = !!usageCred || ALL.some((m) => !m.deprecated && Number.isFinite(m.myUsageCostPerTurn));
+      costSeg.querySelectorAll('button').forEach((btn) => {
+        const k = btn.dataset.cost;
+        if (k === 'myCost') btn.hidden = !showMix;
+        if (k === 't3CostPerTurn') btn.hidden = !hasT3 && activeCostKey !== 't3CostPerTurn';
+        if (k === 'myUsageCostPerTurn') btn.hidden = !hasMyT3 && activeCostKey !== 'myUsageCostPerTurn';
+        btn.setAttribute('aria-pressed', String(!leg && k === activeCostKey));
+      });
+    }
+    $('plansSummary').textContent = subProfileSummary(subProfile);
     const turnUnit = isTurnCostMetric(activeCostKey);
     const tbTxt = turnUnit ? 'Turns / week' : 'Tasks / week';
     const popTxt = turnUnit ? 'Compare Turns / week' : 'Compare Tasks / week';
@@ -4924,8 +4980,9 @@
         .map((k) => {
           const c = reportCard(k), mk = effectiveMetric(k, subActive, S.price);
           const srcTag = k === 't3CostPerTurn' ? 'T3 Code data' : k === 'myUsageCostPerTurn' ? 'your usage' : 'AA data';
+          const planSrcTag = subProfile?.source === 'priors' ? ' · Priors only' : subProfile?.source === 'rap' ? ' · Real API Pricing only' : '';
           const updTag = (subActive && subAxisKey(k) && PLAN_CAT?.catalogDate)
-            ? ` <span class="upd" title="${esc([updatedNote(k), `Subscription catalog ${PLAN_CAT.catalogDate}`].filter(Boolean).join('. '))}">(${srcTag}${updatedDay(k) ? ` ${esc(updatedDay(k))}` : ''} · plans ${esc(fmtDay(PLAN_CAT.catalogDate))})</span>`
+            ? ` <span class="upd" title="${esc([updatedNote(k), `Subscription catalog ${PLAN_CAT.catalogDate}`].filter(Boolean).join('. '))}">(${srcTag}${updatedDay(k) ? ` ${esc(updatedDay(k))}` : ''} · plans ${esc(fmtDay(PLAN_CAT.catalogDate))}${planSrcTag})</span>`
             : UPDATED.has(k) ? ` <span class="upd" title="${esc([updatedNote(k), activeNote(k)].filter(Boolean).join('. '))}">(updated ${esc(updatedDay(k))}${isActive(k) ? '' : ' · inactive'})</span>` : '';
           return `<b>${esc(mk.label)}</b>${updTag}: ${esc(effectiveDescOf(k, subActive, S.price))}${c ? ` <span class="upd" title="${esc(c.reason)}">Grading v2 <b>${gradeText(c)}</b></span>` : ''}`;
         }).join('<br>');
@@ -7296,7 +7353,7 @@
       datesOf();
       usageMsg = note;
     } catch (err) { U = null; applyUsageTurnCosts(null); datesOf(); usageMsg = { text: usageWhy(err), error: true }; }
-    usageBusy = false; renderUsage();
+    usageBusy = false; renderUsage(); syncPriceBar();
     if (S.x === 'myUsageCostPerTurn' || S.y === 'myUsageCostPerTurn' || S.rowMetric === 'myUsageCostPerTurn') { renderList(); render(); }
   }
 
@@ -8793,6 +8850,26 @@
       }
       markDirty(); syncControls(); save(); renderList(); render();
     });
+    $('costBasisSeg')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-cost]'); if (!btn) return;
+      const target = btn.dataset.cost;
+      if (!PM.isPriceEligibleAxis(target) || !METRICS[target]) return;
+      if (subAxisKey(S.x) || PM.LEGACY_AXES.has(S.x)) {
+        S.x = target;
+        S.xScale = METRICS[S.x].scale || 'linear';
+        if (S.y === target) { S.y = 'intelligence'; S.yScale = METRICS[S.y].scale || 'linear'; }
+      } else if (subAxisKey(S.y) || PM.LEGACY_AXES.has(S.y)) {
+        S.y = target;
+        S.yScale = METRICS[S.y].scale || 'linear';
+        if (S.x === target) { S.x = 'intelligence'; S.xScale = METRICS[S.x].scale || 'linear'; }
+      } else {
+        S.x = target;
+        S.xScale = METRICS[S.x].scale || 'linear';
+      }
+      subLegacyNotice = null;
+      maybeLoadUsageForAxis();
+      markDirty(); syncControls(); save(); renderList(); render();
+    });
     $('plansBtn').addEventListener('click', () => { if (subPopOpen) closePlansPop(true); else openPlansPop(); });
     $('popClose').addEventListener('click', () => closePlansPop(true));
     $('popBackdrop').addEventListener('click', () => closePlansPop(true));
@@ -8803,13 +8880,13 @@
     $('presetEntryBtn').addEventListener('click', () => {
       subFeeErrors = {};
       subCountErrors = {};
-      subProfile = PM.getExampleProfile(PLAN_CAT, 'entry', subProfile.estimate);
+      subProfile = { ...PM.getExampleProfile(PLAN_CAT, 'entry', subProfile.estimate), source: subProfile.source || 'auto' };
       saveSubProfile(); render();
     });
     $('presetHeavyBtn').addEventListener('click', () => {
       subFeeErrors = {};
       subCountErrors = {};
-      subProfile = PM.getExampleProfile(PLAN_CAT, 'heavy', subProfile.estimate);
+      subProfile = { ...PM.getExampleProfile(PLAN_CAT, 'heavy', subProfile.estimate), source: subProfile.source || 'auto' };
       saveSubProfile(); render();
     });
     $('useChips').addEventListener('click', (e) => {
@@ -8820,6 +8897,11 @@
     $('fableChips').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-fable]'); if (!b) return;
       subProfile.fableCap = b.dataset.fable === 'own' ? 'own' : 'shared';
+      saveSubProfile(); render();
+    });
+    $('sourceChips')?.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-source]'); if (!b) return;
+      subProfile.source = PM.DATA_SOURCES.includes(b.dataset.source) ? b.dataset.source : 'auto';
       saveSubProfile(); render();
     });
     $('estToggle').addEventListener('change', (e) => {
