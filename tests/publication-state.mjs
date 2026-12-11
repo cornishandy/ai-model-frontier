@@ -13,8 +13,8 @@ const changed=publicationState({...data,models:[{id:'a'}]},{publication:{...stat
 assert.deepEqual(changed.priorBoard,{score:1});assert.ok(missingSetChanged(state.missingSpeedFields,changed.missingSpeedFields));
 let tries=0; assert.equal(await readLive('https://example.test/data',{fetcher:async()=>{tries++;throw Error('offline')},pause:async()=>{}}),null);assert.equal(tries,3);
 const now=Date.parse('2026-11-08T18:00:00Z');
-const policy=async(hours,deploy=true)=>readFailurePolicy('schedule',{repo:'owner/repo',token:'test',now,fetcher:async url=>({ok:true,json:async()=>url.endsWith('/jobs')?{jobs:[{steps:[{name:'Run actions/deploy-pages@v4',conclusion:deploy?'success':'skipped'}]}]}:{workflow_runs:[{url:'https://api.github.com/runs/1',run_started_at:new Date(now-hours*3600000).toISOString()}]}})});
-assert.equal(await policy(5),'skip');assert.equal(await policy(6),'fail');assert.equal(await policy(9,false),'skip');
+const policy=async(hours,deploy=true,step='Run actions/deploy-pages@v5')=>readFailurePolicy('schedule',{repo:'owner/repo',token:'test',now,fetcher:async url=>({ok:true,json:async()=>url.endsWith('/jobs')?{jobs:[{steps:[{name:step,conclusion:deploy?'success':'skipped'}]}]}:{workflow_runs:[{url:'https://api.github.com/runs/1',run_started_at:new Date(now-hours*3600000).toISOString()}]}})});
+assert.equal(await policy(5),'skip');assert.equal(await policy(6),'fail');assert.equal(await policy(6,true,'Run actions/deploy-pages@v4'),'fail');assert.equal(await policy(9,false),'skip');
 assert.equal(await readFailurePolicy('push'),'unknown');
 assert.equal(await readFailurePolicy('workflow_dispatch',{repo:'o/r',token:'t',fetcher:async()=>{throw Error('API down')}}),'skip');
 console.log('PASS state carry/changed/first/unknown, bounded reads, scheduled skip/six-hour failure, quiet-skip exclusion, push unknown and API failure');

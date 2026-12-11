@@ -8733,8 +8733,19 @@
     if (!d.partial || !prev?.models?.length) return d;
     const has = new Set(d.models.flatMap((m) => Object.keys(m)));
     const lost = new Set(prev.models.flatMap((m) => Object.keys(m)).filter((k) => !has.has(k)));
+    const lostEvalTokens = !d.models.some((m) => m.evals && Object.values(m.evals).some((v) => v?.[1] != null));
     const old = new Map(prev.models.map((m) => [m.id, m])), ids = new Set(d.models.map((m) => m.id));
-    const models = d.models.map((m) => { const o = old.get(m.id); return o ? { ...Object.fromEntries([...lost].filter((k) => o[k] != null).map((k) => [k, o[k]])), ...m } : m; });
+    const models = d.models.map((m) => {
+      const o = old.get(m.id);
+      if (!o) return m;
+      const merged = { ...Object.fromEntries([...lost].filter((k) => o[k] != null).map((k) => [k, o[k]])), ...m };
+      if (lostEvalTokens && o.evals) {
+        merged.evals = merged.evals
+          ? Object.fromEntries(Object.entries(merged.evals).map(([k, v]) => [k, v?.[1] == null && o.evals[k]?.[1] != null ? [v[0], o.evals[k][1]] : v]))
+          : o.evals;
+      }
+      return merged;
+    });
     for (const o of prev.models) if (!ids.has(o.id)) models.push(o);
     const dyn = [...(d.dynamicBenchmarks || []), ...(prev.dynamicBenchmarks || []).filter((b) => lost.has(b.key) && !(d.dynamicBenchmarks || []).some((x) => x.key === b.key))];
     return { ...d, models, ...(dyn.length ? { dynamicBenchmarks: dyn } : {}) };

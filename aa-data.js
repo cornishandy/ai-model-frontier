@@ -9,9 +9,9 @@
 (() => {
   const BASE = 'https://artificialanalysis.ai';
   const PAGES = ['/models', '/'];
-  // Optional: the Intelligence Index evaluation page carries extra results the other two pages don't (CritPt v2, the Cyber
-  // Index's parts, Global-MMLU-Lite, MMLU-Pro, MATH-500). The deploy reads it; a failure there doesn't stop an update.
-  const EXTRA_PAGES = ['/evaluations/artificial-analysis-intelligence-index'];
+  // Optional: the model comparisons page still carries end-to-end time (mean of single requests) and per-evaluation
+  // token/cost breakdowns that /models and / omit. A failure there doesn't stop an update.
+  const EXTRA_PAGES = ['/models/comparisons'];
   // The methodology page names every evaluation, says whether it's in the index (and at what weight), and describes it.
   const METHODOLOGY = '/methodology/intelligence-benchmarking';
   // A relay only supplies the manifests' names and keys: the manifests themselves still come straight from the site, and
@@ -96,7 +96,7 @@
     'pricePerInputToken', 'pricePerOutputToken', 'pricePerReasoningToken', 'pricePerCachedInputToken', 'cacheReadPrice',
     'cacheHitPrice', 'cacheHitDiscountPercent', 'cacheWritePrice', 'pricePer1k1mpImages',
     'outputSpeed', 'endToEndTime', 'timescaleData', 'medianOutputSpeed', 'outputSpeedVariance', 'timeToFirstChunkVariance', 'performanceByPromptType',
-    'timeToFirstAnswerToken', 'endToEndResponseTime', 'parameters', 'inferenceParametersActiveBillions',
+    'timeToFirstToken', 'timeToFirstAnswerToken', 'endToEndResponseTime', 'parameters', 'inferenceParametersActiveBillions',
     'contextWindowTokens', 'reasoningTokens', 'hostModelCount', 'chartDefaultSelected', 'chartHighlighted',
     'briefcaseBreakdown', 'briefcaseTotalCost', 'briefcaseElo', 'gdpvalNormalized', 'openness', 'capabilities',
     'automationBenchPartialScore', 'enterpriseOpsGym', 'itBenchSre', 'gdpPdfAllPass', 'mlcrOverall', 'harveyLab',
@@ -153,7 +153,7 @@
 
     const speedByModel = new Map();
     for (const e of endpoints) {
-      const s = e.timescaleData?.medianOutputSpeed;
+      const s = e.headline?.outputSpeed ?? e.timescaleData?.medianOutputSpeed;
       if (!Number.isFinite(s)) continue;
       (speedByModel.get(e.modelId) || speedByModel.set(e.modelId, []).get(e.modelId)).push(s);
     }
@@ -191,9 +191,9 @@
         priceBlended: num(m.price1mBlended0To3To1),
         priceInput: num(m.price1mInputTokens),
         priceOutput: num(m.price1mOutputTokens),
-        // AA now sends the median speed as a plain outputSpeed number (timescaleData is gone from its records)
-        outputSpeed: num(m.timescaleData?.medianOutputSpeed) ?? num(m.outputSpeed) ?? median(speedByModel.get(m.id) || []),
-        ttft: num(m.headline?.timeToFirstAnswerToken),
+        // AA moved outputSpeed into headline.outputSpeed on /models (/models/comparisons still sends top-level outputSpeed)
+        outputSpeed: num(m.headline?.outputSpeed) ?? num(m.timescaleData?.medianOutputSpeed) ?? num(m.outputSpeed) ?? median(speedByModel.get(m.id) || []),
+        ttft: num(m.headline?.timeToFirstAnswerToken) ?? num(m.timeToFirstAnswerToken),
         e2eMean: num(m.endToEndTime),
         outputTokens: num(m.canonicalIntelligenceIndexTokenCount?.output),
         tokensPerTask: num(m.intelligenceIndexOutputTokensPerTask?.output),
@@ -332,20 +332,34 @@
     }
     return Object.keys(out).length ? out : null;
   }
-  // Each evaluation's weight in the index, read off a model with the full cost breakdown (weighted cost ÷ cost). Needs
-  // each evaluation's own cost (intelligenceIndexEvaluations), which AA stopped sending in November 2026: then null.
-  function indexWeightsOf(manifests, slugKey) {
-    for (const man of manifests) for (const arr of Array.isArray(man) ? [man] : Object.values(man).filter(Array.isArray)) for (const m of arr) {
-      const weighted = m?.intelligenceIndexCostPerTask?.evaluations, evs = m?.intelligenceIndexEvaluations;
-      if (!Array.isArray(weighted) || !Array.isArray(evs) || weighted.length < 2) continue;
+  // Each evaluation's weight in the index, read off a model with both the weighted breakdown (/models) and each
+  // evaluation's own cost (/models/comparisons, or the same record). Matches the current index makeup when known.
+  function indexWeightsOf(manifests, slugKey, weightedById, makeup) {
+    const want = makeup ? Object.keys(makeup).sort().join(',') : null;
+    const evalsById = new Map();
+    const tryPair = (weighted, evs) => {
+      if (!Array.isArray(weighted) || !Array.isArray(evs) || weighted.length < 2) return null;
       const w = {};
       for (const e of weighted) {
         const c = evs.find((x) => x.slug === e.slug)?.costPerTask;
-        if (!(c > 0) || !Number.isFinite(e.weightedCostPerTask)) { w.bad = 1; break; }
+        if (!(c > 0) || !Number.isFinite(e.weightedCostPerTask)) return null;
         w[keyOfSlug(slugKey, e.slug)] = Math.round((e.weightedCostPerTask / c) * 1000) / 1000;
       }
       const sum = Object.values(w).reduce((a, b) => a + b, 0);
-      if (!w.bad && Math.abs(sum - 1) < 0.01) return w;
+      if (Math.abs(sum - 1) >= 0.01) return null;
+      if (want && Object.keys(w).sort().join(',') !== want) return null;
+      return w;
+    };
+    for (const man of manifests) for (const arr of Array.isArray(man) ? [man] : Object.values(man).filter(Array.isArray)) for (const m of arr) {
+      const hit = tryPair(m?.intelligenceIndexCostPerTask?.evaluations, m?.intelligenceIndexEvaluations);
+      if (hit) return hit;
+      if (m?.id && Array.isArray(m.intelligenceIndexEvaluations) && m.intelligenceIndexEvaluations.length && !evalsById.has(m.id)) {
+        evalsById.set(m.id, m.intelligenceIndexEvaluations);
+      }
+    }
+    if (weightedById) for (const [id, weighted] of weightedById) {
+      const hit = tryPair(weighted, evalsById.get(id));
+      if (hit) return hit;
     }
     return null;
   }
@@ -496,7 +510,7 @@
     const models = built.map((m) => Object.fromEntries(Object.entries(m).filter(([, v]) => v != null)));
     if (!models.length) throw new Error('Decoded the data but found no models — the format may have changed.');
     const changelog = changelogOf(manifests), makeup = indexMakeupOf(weightedById, slugKey);
-    let indexWeights = indexWeightsOf(manifests, slugKey);
+    let indexWeights = indexWeightsOf(manifests, slugKey, weightedById, makeup);
     if (!indexWeights && known) {
       let candidates = known;
       if (typeof known === 'function') {
@@ -504,9 +518,9 @@
         catch (err) { log(`index weights: ${err.message}`); candidates = null; }
       }
       indexWeights = pickWeights(makeup, candidates, log);
-      // and each evaluation's own cost, which came with the per-evaluation results AA no longer sends
-      if (indexWeights) for (const m of models) if (!m.evals) { const e = weightedEvalsOf(weightedById.get(m.id), slugKey, indexWeights); if (e) m.evals = e; }
     }
+    // Fill cost-only per-evaluation breakdowns for models that lacked intelligenceIndexEvaluations
+    if (indexWeights) for (const m of models) if (!m.evals) { const e = weightedEvalsOf(weightedById.get(m.id), slugKey, indexWeights); if (e) m.evals = e; }
     // What the index is made of right now: its version and each evaluation's benchmark key and weight.
     const index = indexWeights ? { ...indexVersionOf(changelog), evals: Object.entries(indexWeights).map(([key, weight]) => ({ key, weight, slug: makeup?.[key] || Object.keys(slugKey).find((s) => slugKey[s] === key) || key })) } : null;
     return { v: VERSION, scrapedAt: new Date().toISOString(), source: BASE, models, ...(dynamicBenchmarks.length ? { dynamicBenchmarks } : {}), indexWeights, index, changelog, codingAgents: codingAgentsOf(manifests), ...(manifests.partial ? { partial: true } : {}) };

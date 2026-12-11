@@ -35,13 +35,13 @@ async function encrypt(obj) {
 const creator = { name: 'Lab', slug: 'lab' };
 const breakdown = [{ slug: 'aa-briefcase', weightedCostPerTask: 0.6 }, { slug: 'gdp-pdf', weightedCostPerTask: 0.4 }, { slug: 'brand-new-eval-aa', weightedCostPerTask: 0 }];
 const base = { id: 'a', slug: 'model-a', name: 'Model A', creator, intelligenceIndex: 40, briefcaseElo: 1400, gdpPdfAllPass: 0.3, brandNewEval: 0.5 };
-async function run(models, opts = {}) {
+async function run(models, opts = {}, comparisons = []) {
   // /models has the cost breakdown; / has the same model with a flat cost total (more keys, so it wins the merge)
   const pages = {
     '/models': await encrypt({ models }),
     '/': await encrypt({ models: [{ ...base, intelligenceIndexCostPerTask: { total: 1, input: 0.5, output: 0.5 } }],
       changelog: [{ id: 'c1', dateLa: '2026-11-03', type: 'methodologyUpdated', title: 'Intelligence Index v5.0.1' }] }),
-    '/evaluations/artificial-analysis-intelligence-index': await encrypt({ models: [] }),
+    '/models/comparisons': await encrypt({ models: comparisons }),
   };
   const saved = globalThis.fetch, log = [];
   globalThis.fetch = async (url) => {
@@ -82,6 +82,15 @@ const results = [{ ...noResults[0], intelligenceIndexEvaluations: [
   { slug: 'brand-new-eval-aa', score: 0.5, costPerTask: 1, outputTokensPerTask: 30 }] }];
 results[0].intelligenceIndexCostPerTask = { cost: { total: 1 }, evaluations: [...breakdown.slice(0, 2), { slug: 'brand-new-eval-aa', weightedCostPerTask: 0.05 }] };
 ({ out, log } = await run(results, { indexWeights: { 'the page': fits } }));
+assert.deepEqual(out.indexWeights, { briefcase: 0.75, gdpPdf: 0.2, brandNewEval: 0.05 });
+assert.deepEqual(out.models[0].evals, { briefcase: [0.8, 10], gdpPdf: [2, 20], brandNewEval: [1, 30] });
+assert.ok(!log.some((s) => s.startsWith('index weights')));
+
+// When /models has the weighted breakdown and /models/comparisons has the unweighted costs, join them by model ID.
+({ out, log } = await run([{ ...noResults[0], intelligenceIndexCostPerTask: results[0].intelligenceIndexCostPerTask }],
+  { indexWeights: { 'stale bundled copy': { briefcase: 0.8, hle: 0.2 } } }, [
+  { id: 'a', slug: 'model-a', name: 'Model A', creator, intelligenceIndex: 40, intelligenceIndexEvaluations: results[0].intelligenceIndexEvaluations },
+]));
 assert.deepEqual(out.indexWeights, { briefcase: 0.75, gdpPdf: 0.2, brandNewEval: 0.05 });
 assert.deepEqual(out.models[0].evals, { briefcase: [0.8, 10], gdpPdf: [2, 20], brandNewEval: [1, 30] });
 assert.ok(!log.some((s) => s.startsWith('index weights')));

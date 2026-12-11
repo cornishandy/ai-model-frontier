@@ -43,7 +43,7 @@ export async function readFailurePolicy(event, {fetcher = fetch, repo = process.
       // Quiet skips are green too: only a run with an actual successful deploy is a last-good read.
       const jobs = await fetcher(`${run.url}/jobs`, {headers:{Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json'},signal:AbortSignal.timeout(15000)});
       if (!jobs.ok) return 'skip';
-      const deployed = (await jobs.json()).jobs?.some(j => j.steps?.some(s => s.name === 'Run actions/deploy-pages@v4' && s.conclusion === 'success'));
+      const deployed = (await jobs.json()).jobs?.some(j => j.steps?.some(s => /^Run actions\/deploy-pages@/.test(s.name || '') && s.conclusion === 'success'));
       if (!deployed) continue;
       const start = Date.parse(run.run_started_at);
       return Number.isFinite(start) && now - start >= 6 * 3600000 ? 'fail' : 'skip';

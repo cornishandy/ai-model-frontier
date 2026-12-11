@@ -49,15 +49,15 @@ jobs:
           cp plan-math.js _site/
           cp data/models.js data/external.js data/plan-shares.js data/plan-allowances.js data/subscription-state.json _site/data/
           cp "AI Model Frontier.html" _site/
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
         if: steps.refresh.outputs.deploy == 'true'
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         if: steps.refresh.outputs.deploy == 'true'
         with:
           path: _site
       - id: deployment
         if: steps.refresh.outputs.deploy == 'true'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
       - name: Check speed field changes after deployment
         if: steps.refresh.outputs.deploy == 'true'
         run: node speed-health.mjs
