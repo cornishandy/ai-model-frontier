@@ -28,7 +28,7 @@ const FEE_MATCH_TOL = 0.01;
 const SAFE_ID_RE = /^[a-z0-9][a-z0-9._-]{0,127}$/i;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
-const EFFORT_SUFFIX_RE = /-(?:minimal|low|medium|high|xhigh|max|non-reasoning|reasoning|adaptive)$/i;
+const EFFORT_SUFFIX_RE = /-(?:minimal|low|medium|high|xhigh|max|persistent|non-reasoning|reasoning|adaptive)$/i;
 const LEGACY_SUFFIX_RE = /\s*,\s*legacy$/i;
 const US_REGION_PAREN_RE = /\s*\((?:u\.?s\.?a?\.?|united\s+states)\)\s*$/i;
 const OPENAI_PRICE_PAREN_RE = /\(\$(\d+)\)/g;
@@ -1139,6 +1139,7 @@ const T3_EFFORT_MAP = Object.freeze({
   high: 'high',
   xhigh: 'xhigh',
   max: 'max',
+  persistent: 'persistent',
   none: 'non-reasoning',
   'non-reasoning': 'non-reasoning',
   default: 'default',

@@ -1631,9 +1631,74 @@
   const cachedData = (() => { try { return JSON.parse(localStorage.getItem(DATA_KEY)); } catch { return null; } })();
   // Newest wins, but a copy saved by an older version of the page (missing newer fields) loses to any current one.
   const currentShape = (d) => (d.v || 1) >= (window.AAData?.VERSION || 1);
+  // T3 Code turn costs (from Priors / T3 Code telemetry) are attached only at deploy time, never by browser-side
+  // artificialanalysis.ai scrapes. Keep the freshest T3 turn-cost snapshot across startup (when cachedData beats
+  // window.AA_DATA) and across Update data refreshes (even non-partial scrapes).
+  function preserveT3TurnCosts(d, ...sources) {
+    if (!d?.models?.length) return d;
+    const hasT3 = (x) => Array.isArray(x?.models) && x.models.some((m) => Number.isFinite(m?.t3CostPerTurn) && m.t3CostPerTurn > 0);
+    const t3Day = (x) => (typeof x?.t3CostMeta?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.t3CostMeta.date) ? x.t3CostMeta.date : '');
+    // Track when the T3 snapshot itself was fetched on the server (never advancing on browser AA refreshes),
+    // so a same-day deploy with updated T3 costs or newly mapped models beats an older carried-forward cache.
+    const t3FetchedAt = (x) => (typeof x?.t3CostMeta?.fetchedAt === 'string' && x.t3CostMeta.fetchedAt ? x.t3CostMeta.fetchedAt : typeof x?.scrapedAt === 'string' ? x.scrapedAt : '');
+    const t3Ms = (x) => { const ms = Date.parse(t3FetchedAt(x)); return Number.isFinite(ms) ? ms : -Infinity; };
+    const betterT3 = (a, b) => {
+      const da = t3Day(a), db = t3Day(b);
+      if (da !== db) return da > db ? a : b;
+      const fa = a.t3CostMeta && typeof a.t3CostMeta === 'object' ? (a.t3CostMeta.stale ? 1 : 2) : 0;
+      const fb = b.t3CostMeta && typeof b.t3CostMeta === 'object' ? (b.t3CostMeta.stale ? 1 : 2) : 0;
+      if (fa !== fb) return fa > fb ? a : b;
+      return t3Ms(b) > t3Ms(a) ? b : a;
+    };
+    const pool = [d, ...sources].filter(hasT3);
+    if (!pool.length) return d;
+    const best = pool.reduce((acc, cur) => betterT3(acc, cur));
+    if (best === d) return d;
+    const byId = new Map(), bySlugEff = new Map(), byFamEff = new Map();
+    for (const pm of best.models) {
+      if (!pm || !Number.isFinite(pm.t3CostPerTurn) || !(pm.t3CostPerTurn > 0)) continue;
+      if (pm.id) byId.set(pm.id, pm);
+      if (pm.slug && pm.effort) bySlugEff.set(`${pm.slug}::${pm.effort}`, pm);
+      if (pm.family && pm.effort) {
+        const fk = `${pm.family}::${pm.effort}`, cur = byFamEff.get(fk);
+        if (!cur || (cur.deprecated && !pm.deprecated)) byFamEff.set(fk, pm);
+      }
+    }
+    let matched = 0;
+    const models = d.models.map((m) => {
+      const src = (m?.id && byId.get(m.id))
+        || (m?.slug && m?.effort && bySlugEff.get(`${m.slug}::${m.effort}`))
+        || (m?.family && m?.effort && byFamEff.get(`${m.family}::${m.effort}`))
+        || null;
+      if (!src) {
+        if (m && ('t3CostPerTurn' in m || 't3CostUsers' in m || 't3CostTurns' in m)) {
+          const { t3CostPerTurn, t3CostUsers, t3CostTurns, ...rest } = m;
+          return rest;
+        }
+        return m;
+      }
+      matched++;
+      const next = { ...m, t3CostPerTurn: src.t3CostPerTurn };
+      if (Number.isInteger(src.t3CostUsers) && src.t3CostUsers > 0) next.t3CostUsers = src.t3CostUsers;
+      else delete next.t3CostUsers;
+      if (Number.isInteger(src.t3CostTurns) && src.t3CostTurns > 0) next.t3CostTurns = src.t3CostTurns;
+      else delete next.t3CostTurns;
+      return next;
+    });
+    if (!matched) return d;
+    const fetchedAt = t3FetchedAt(best);
+    const meta = best.t3CostMeta && typeof best.t3CostMeta === 'object'
+      ? { ...best.t3CostMeta, matched, ...(fetchedAt ? { fetchedAt } : {}) }
+      : undefined;
+    return { ...d, models, ...(meta ? { t3CostMeta: meta } : {}) };
+  }
   let DATA = [window.AA_DATA, cachedData].filter((d) => d?.models?.length).sort((a, b) => (currentShape(b) - currentShape(a)) || b.scrapedAt.localeCompare(a.scrapedAt))[0];
   if (!DATA && !window.AAData) { document.body.innerHTML = '<p style="padding:40px;max-width:640px;line-height:1.6">No data loaded. This page reads <code>data/models.js</code> and <code>aa-data.js</code> from the folder next to it, so it only works when opened from the <code>aa-charts</code> folder.<br><br>Open <b>AI Model Frontier.html</b> instead — it has everything built in and works anywhere.</p>'; return; }
-  if (DATA && window.AA_DATA?.publication) DATA.publication = window.AA_DATA.publication;
+  if (DATA) {
+    DATA = preserveT3TurnCosts(DATA, window.AA_DATA);
+    if (window.AA_DATA?.publication && DATA.publication !== window.AA_DATA.publication) DATA = { ...DATA, publication: window.AA_DATA.publication };
+    if (!DATA.methodology && window.AA_DATA?.methodology) DATA = { ...DATA, methodology: window.AA_DATA.methodology };
+  }
   DATA ||= { scrapedAt: new Date(0).toISOString(), models: [] }; // nothing yet: the auto-update below fetches it
   let ALL, BY_ID;
 
@@ -8773,7 +8838,8 @@
       }
       d.publication = d.publication || DATA.publication || window.AA_DATA?.publication;
       d = fillPartial(d, DATA);
-      d.methodology ||= DATA.methodology; // only the deploy reads the methodology page
+      d = preserveT3TurnCosts(d, DATA, window.AA_DATA);
+      d.methodology ||= DATA.methodology || window.AA_DATA?.methodology; // only the deploy reads the methodology page
       // A fresh scrape always counts (it's newer by definition), but say so when nothing in it actually changed.
       const content = (x) => JSON.stringify([x.models, x.indexWeights, x.changelog, x.codingAgents]);
       const changed = content(d) !== content(DATA);

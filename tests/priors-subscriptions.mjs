@@ -1264,4 +1264,32 @@ test('19. parsePriorsT3TurnCosts & attachT3TurnCosts map efforts, plan-prices al
     byFamilyEffort: { 'demo::high': { usd: 2, obsDay: '2026-12-03' } },
   });
   assert.equal(mixedAge[0].t3CostPerTurn, 2);
+
+  // Persistent effort maps cleanly through T3_EFFORT_MAP and EFFORT_SUFFIX_RE.
+  const persistentPayload = {
+    snapshot: {
+      date: '2026-12-13',
+      benchmarks: [{ id: 't3-cost-per-turn', lastUpdated: '2026-12-13', url: 'https://t3.codes' }],
+      variants: [
+        { id: 'gpt-6.3-astra@persistent', modelId: 'gpt-6.3-astra', sourceModel: { url: 'https://artificialanalysis.ai/models/gpt-6-3-astra-persistent', slug: 'gpt-6-3-astra-persistent' } },
+      ],
+      packed: {
+        benchmarks: ['t3-cost-per-turn'],
+        variants: ['gpt-6.3-astra@persistent'],
+        urls: ['https://t3.codes'],
+        b: [0], v: [0], u: [0], value: [6.3062],
+        columns: { details: { at: [0], values: [{ users: 200, turns: 1500 }] }, observedAt: { at: [0], values: ['2026-12-13'] } },
+      },
+    },
+  };
+  const persistentParsed = parsePriorsT3TurnCosts(persistentPayload, {
+    planPrices: { models: [{ id: 'gpt-6.3-astra', aa: ['gpt-6-3-astra-persistent', 'gpt-6-3-astra-max'] }] },
+  });
+  assert.ok(persistentParsed);
+  assert.equal(persistentParsed.bySlugEffort['gpt-6-3-astra-persistent::persistent'].usd, 6.3062);
+  assert.equal(persistentParsed.byFamilyEffort['gpt-6-3-astra::persistent'].usd, 6.3062);
+  const persistentModels = [{ slug: 'gpt-6-3-astra-persistent', family: 'gpt-6-3-astra', effort: 'persistent' }];
+  const persistentMeta = attachT3TurnCosts(persistentModels, persistentParsed, null);
+  assert.equal(persistentMeta.matched, 1);
+  assert.equal(persistentModels[0].t3CostPerTurn, 6.3062);
 });
