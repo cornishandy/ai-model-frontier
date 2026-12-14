@@ -448,7 +448,7 @@
   }
   /* folded: only the current choice shows (a ticked box as a chip, an unticked one not at all); the label's caret says ▸ */
   #opts .group.folded .seg > button:not([aria-pressed="true"]), #opts .group.folded label.inline:not(:has(input:checked)),
-  #opts .group.folded select:disabled, #opts .group.folded:has(#paretoSeg [data-v="off"][aria-pressed="true"]) #frontStyleSeg { display: none; }
+  #opts .group.folded select:disabled, #opts .group.folded .val-mix, #opts .group.folded:has(#paretoSeg [data-v="off"][aria-pressed="true"]) #frontStyleSeg { display: none; }
   #opts .group.folded label.inline { gap: 4px; padding: 2px 9px; border-radius: 8px; background: var(--track); color: var(--ink); font-weight: 600; }
   #opts .group.folded label.inline input { display: none; }
   #opts .group.folded label.inline::before { content: '✓'; font-weight: 400; }
@@ -523,14 +523,29 @@
   #chart.tall { width: auto; max-width: 100%; margin: 0; }
   #opts:has(#shapeSeg [data-v="tall"][aria-pressed="false"]) #tallWrap { display: none; }
   #tallWrap input { width: 92px; vertical-align: middle; }
-  #valueAsXLabel, #valueAsYLabel { display: none; }
-  #opts:has(#valueSeg :is([data-v="x"], [data-v="both"])[aria-pressed="true"]) #valueAsXLabel,
-  #opts:has(#valueSeg :is([data-v="y"], [data-v="both"])[aria-pressed="true"]) #valueAsYLabel,
-  #opts:has(#labelSeg [data-v="ladder"][aria-pressed="true"]) #valueAsYLabel { display: inline-flex; }
+  #opts .group[data-g="values"] { flex-wrap: wrap; }
+  #valueSeg { flex: none; flex-wrap: nowrap; }
+  #valueFrontLabel { margin-right: 4px; }
+  #valueAsWrap { display: inline-flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+  .val-as { display: none; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+  #valueAsXLabel, #valueAsYLabel { flex-wrap: wrap; white-space: normal; max-width: 100%; }
+  #opts:has(#valueSeg :is([data-v="x"], [data-v="both"])[aria-pressed="true"]) #valueAsXGroup,
+  #opts:has(#valueSeg :is([data-v="y"], [data-v="both"])[aria-pressed="true"]) #valueAsYGroup,
+  #opts:has(#labelSeg [data-v="ladder"][aria-pressed="true"]) #valueAsYGroup { display: inline-flex; }
   #valueAsWrap select { font: inherit; font-size: 12px; }
+  .val-mix { display: inline-flex; align-items: center; gap: 4px 6px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); max-width: 100%; }
+  .val-mix[hidden] { display: none; }
+  .val-mix .mix-part { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .val-mix .mix-lbl { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .val-mix .mix-seg button { flex-direction: row; gap: 2px; padding: 2px 7px; font-size: 12px; }
+  .val-mix .mix-seg button::after { content: none; }
+  .val-mix .mix-ord { font-size: 9.5px; line-height: 1; font-weight: 600; color: var(--muted); vertical-align: super; }
+  .val-mix .mix-ord:empty { display: none; }
+  .val-mix .mix-swap { border: 0; border-radius: 6px; padding: 2px 6px; background: var(--track); color: var(--ink-2); font-size: 12px; line-height: 1.2; }
+  .val-mix .mix-swap:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
   #opts:has(#labelSeg :is([data-v="all"], [data-v="none"], [data-v="ladder"])[aria-pressed="true"]) #nameAtLabel { display: none; }
   #opts:has(#labelSeg [data-v="none"][aria-pressed="true"]) #smallCapsLabel { display: none; }
-  #valueVsX, #valueVsY { margin-left: 4px; }
+  #valueVsX, #valueVsY { margin-left: 0; }
   .auto-inc { display: grid; gap: 4px; margin-top: 8px; }
   #autoNote { margin: 4px 0 0; }
   #autoNote .auto-acts { white-space: nowrap; }
@@ -890,6 +905,7 @@
     #opts .group[data-g], [data-tb] #opts .group[data-g] { position: relative; flex-wrap: wrap; align-content: center; min-height: 38px; padding-left: 92px; }
     #opts .glabel, [data-tb] #opts .glabel { position: absolute; left: 0; top: 0; display: flex; align-items: center; height: 38px; font-size: 13.5px; }
     #opts .seg button { padding: 8px 10px; }
+    .val-mix .mix-swap { padding: 8px 10px; }
     #opts select { font-size: 16px; font-weight: 400; height: 38px; line-height: 20px; padding: 0 4px 0 10px; }
     .toolbar .group { flex-wrap: wrap; }
     .toolbar:first-child .group { flex: 1 1 100%; flex-wrap: nowrap; min-width: 0; }
@@ -1267,8 +1283,10 @@
           <label class="inline" id="nameAtLabel" title="Write each model's name, with its effort, in bold by the dot with the highest X value, instead of by its highest effort; the other dots keep their effort tags"><input type="checkbox" id="nameAtMaxX" /> bold full name at highest X</label><label class="inline" id="smallCapsLabel" title="Effort tags in small grey capitals (LOW, HIGH, XHIGH). Styles the tags that are already shown; never adds any"><input type="checkbox" id="smallCaps" /> small-caps effort tags</label></div>
         <div class="group" data-g="values"><button type="button" class="glabel" title="Each dot's axis values written next to it">Values</button><div class="seg" id="valueSeg"><button data-v="off" title="No values by the dots; hover a dot for them">Off</button><button data-v="x" title="Each dot's horizontal-axis (X) value next to it">X</button><button data-v="y" title="Each dot's vertical-axis (Y) value next to it">Y</button><button data-v="both" title="Both values next to each dot, X then Y">Both</button></div>
           <label class="inline" id="valueFrontLabel" title="Write values only on the Pareto frontier's dots (the frontier of the models shown, even with Pareto off)"><input type="checkbox" id="valueFront" /> frontier only</label>
-          <span id="valueAsWrap"><label class="inline" id="valueAsXLabel" title="How each dot's X value is written: in the axis's own units, as the value, as a multiple of the axis's 1.0 (the best shown when the axis has no 1.0), or as the difference from it">X as <select id="valueAsX"><option value="auto">axis units</option><option value="value">value</option><option value="rel">× of 1.0</option><option value="vr">value (×)</option><option value="rv">× (value)</option><option value="delta">± vs 1.0</option><option value="vd">value (±)</option></select><select id="valueVsX" title="What × and ± compare with: the X axis's 1.0, or the best value shown"><option value="axis">vs X's 1.0</option><option value="best">vs best shown</option></select></label>
-          <label class="inline" id="valueAsYLabel" title="How each dot's Y value is written: in the axis's own units, as the value, as a multiple of the axis's 1.0 (the best shown when the axis has no 1.0), or as the difference from it">Y as <select id="valueAsY"><option value="auto">axis units</option><option value="value">value</option><option value="rel">× of 1.0</option><option value="vr">value (×)</option><option value="rv">× (value)</option><option value="delta">± vs 1.0</option><option value="vd">value (±)</option></select><select id="valueVsY" title="What × and ± compare with: the Y axis's 1.0, or the best value shown"><option value="axis">vs Y's 1.0</option><option value="best">vs best shown</option></select></label></span></div>
+          <span id="valueAsWrap">
+            <span class="val-as" id="valueAsXGroup"><label class="inline" id="valueAsXLabel" title="How each dot's X value is written: axis units, raw value, multiple (×), percent (%), difference (±), or mix &amp; match">X as <select id="valueAsX"><option value="auto">axis units</option><option value="value">value</option><option value="rel">× of 1.0</option><option value="vr">value (×)</option><option value="rv">× (value)</option><option value="pct">% of 1.0</option><option value="vp">value (%)</option><option value="pv">% (value)</option><option value="delta">± vs 1.0</option><option value="vd">value (±)</option><option value="dv">± (value)</option><option value="dp">± (%)</option><option value="pd">% (±)</option><option value="vdp">value (±, %)</option><option value="custom">Mix &amp; match…</option></select><select id="valueVsX" title="What ×, % and ± compare with: the X axis's 1.0, or the best value shown"><option value="axis">vs X's 1.0</option><option value="best">vs best shown</option></select></label><span class="val-mix" id="valueMixX" hidden><span class="mix-part"><span class="mix-lbl">Main</span><div class="seg mix-seg" data-axis="x" data-slot="main" role="group" aria-label="X value main parts"><button type="button" data-tok="v">value<span class="mix-ord"></span></button><button type="button" data-tok="d">±<span class="mix-ord"></span></button><button type="button" data-tok="p">%<span class="mix-ord"></span></button><button type="button" data-tok="r">×<span class="mix-ord"></span></button></div></span><button type="button" class="mix-swap" data-axis="x" title="Swap main and parentheses">⇄</button><span class="mix-part"><span class="mix-lbl">( )</span><div class="seg mix-seg" data-axis="x" data-slot="paren" role="group" aria-label="X value parts in parentheses"><button type="button" data-tok="v">value<span class="mix-ord"></span></button><button type="button" data-tok="d">±<span class="mix-ord"></span></button><button type="button" data-tok="p">%<span class="mix-ord"></span></button><button type="button" data-tok="r">×<span class="mix-ord"></span></button></div></span></span></span>
+            <span class="val-as" id="valueAsYGroup"><label class="inline" id="valueAsYLabel" title="How each dot's Y value is written: axis units, raw value, multiple (×), percent (%), difference (±), or mix &amp; match">Y as <select id="valueAsY"><option value="auto">axis units</option><option value="value">value</option><option value="rel">× of 1.0</option><option value="vr">value (×)</option><option value="rv">× (value)</option><option value="pct">% of 1.0</option><option value="vp">value (%)</option><option value="pv">% (value)</option><option value="delta">± vs 1.0</option><option value="vd">value (±)</option><option value="dv">± (value)</option><option value="dp">± (%)</option><option value="pd">% (±)</option><option value="vdp">value (±, %)</option><option value="custom">Mix &amp; match…</option></select><select id="valueVsY" title="What ×, % and ± compare with: the Y axis's 1.0, or the best value shown"><option value="axis">vs Y's 1.0</option><option value="best">vs best shown</option></select></label><span class="val-mix" id="valueMixY" hidden><span class="mix-part"><span class="mix-lbl">Main</span><div class="seg mix-seg" data-axis="y" data-slot="main" role="group" aria-label="Y value main parts"><button type="button" data-tok="v">value<span class="mix-ord"></span></button><button type="button" data-tok="d">±<span class="mix-ord"></span></button><button type="button" data-tok="p">%<span class="mix-ord"></span></button><button type="button" data-tok="r">×<span class="mix-ord"></span></button></div></span><button type="button" class="mix-swap" data-axis="y" title="Swap main and parentheses">⇄</button><span class="mix-part"><span class="mix-lbl">( )</span><div class="seg mix-seg" data-axis="y" data-slot="paren" role="group" aria-label="Y value parts in parentheses"><button type="button" data-tok="v">value<span class="mix-ord"></span></button><button type="button" data-tok="d">±<span class="mix-ord"></span></button><button type="button" data-tok="p">%<span class="mix-ord"></span></button><button type="button" data-tok="r">×<span class="mix-ord"></span></button></div></span></span></span>
+          </span></div>
         <div class="group" data-g="mark"><button type="button" class="glabel" title="Mark one effort level on every model's line, to compare like with like">Mark</button><select id="markSel" title="Which effort level gets the mark on every model's line"></select><div class="seg" id="markStyleSeg"><button data-v="none" title="No mark">None</button><button data-v="hash" title="A short tick across the line">Hash</button><button data-v="ring" title="A ring around the dot">Ring</button><button data-v="square" title="A square around the dot">Square</button></div></div>
         <div class="group" data-g="lines"><button type="button" class="glabel" title="The line through each model's effort levels, low to max">Lines</button><div class="seg" id="lineSeg"><button data-v="off" title="No lines: dots only">Off</button><button data-v="solid" title="Solid lines; older versions dashed">Solid</button><button data-v="dashed" title="Dashed lines; older versions dotted">Dashed</button><button data-v="dotted" title="Dotted lines; older versions thin dashes">Dotted</button></div></div>
       </div>
@@ -1715,20 +1733,65 @@
   // Chart value labels use 2-digit (XX / xx/100) precision: 72% or 72 instead of 71.6%, 0.72× instead of 0.716×.
   const valFmt = (M, v) => M.ref ? (Number.isFinite(v) ? minus(v >= 10 ? String(Math.round(v)) : v.toFixed(2)) + '×' : '—') : M.frac ? Math.round(v * 100) + (M.fmt === pct ? '%' : '') : M.fmt === one ? String(Math.round(v)) : M.fmt(v);
   // A dot's value as the labels write it (Values → X as / Y as): in the axis's own units ("axis units", as before), or as the
-  // value, its multiple of the axis's 1.0 (×) or its difference from it (±), alone or together. With no 1.0 on that axis,
-  // × and ± compare with the best value shown. p.rawX / p.rawY hold the value before any division by a 1.0.
+  // value, its multiple of the reference (×), its percent of the reference (%), or its difference from it (±), alone or mixed.
+  // With no 1.0 on that axis (or vs best shown), ×, % and ± compare with the best value shown. p.rawX / p.rawY hold the raw value.
   let labelBase = { x: NaN, y: NaN };
+  const VALUE_FORM_PRESETS = ['auto', 'value', 'rel', 'vr', 'rv', 'pct', 'vp', 'pv', 'delta', 'vd', 'dv', 'dp', 'pd', 'vdp'];
+  const PRESET_MIX = {
+    value: [['v'], []], rel: [['r'], []], vr: [['v'], ['r']], rv: [['r'], ['v']],
+    pct: [['p'], []], vp: [['v'], ['p']], pv: [['p'], ['v']],
+    delta: [['d'], []], vd: [['v'], ['d']], dv: [['d'], ['v']],
+    dp: [['d'], ['p']], pd: [['p'], ['d']], vdp: [['v'], ['d', 'p']],
+  };
+  function isValidValueForm(v) {
+    if (typeof v !== 'string') return false;
+    if (VALUE_FORM_PRESETS.includes(v)) return true;
+    if (!/^mix:[vdpr](?:,[vdpr]){0,3}(?:\|[vdpr](?:,[vdpr]){0,3})?$/.test(v)) return false;
+    const tokens = v.slice(4).split(/[,|]/);
+    return new Set(tokens).size === tokens.length;
+  }
+  const isMixForm = (v) => typeof v === 'string' && v.startsWith('mix:') && isValidValueForm(v);
+  function parseValueForm(form) {
+    if (PRESET_MIX[form]) return { main: PRESET_MIX[form][0].slice(), paren: PRESET_MIX[form][1].slice() };
+    if (isMixForm(form)) {
+      const [m, p = ''] = form.slice(4).split('|');
+      return { main: m.split(','), paren: p ? p.split(',') : [] };
+    }
+    return null;
+  }
+  const encodeMix = (main, paren) => `mix:${main.join(',')}${paren.length ? '|' + paren.join(',') : ''}`;
+  const formUsesBase = (form) => {
+    const spec = parseValueForm(form);
+    return !!spec && spec.main.concat(spec.paren).some((t) => t !== 'v');
+  };
   const fmtTimes = (v) => Number.isFinite(v) ? minus(v >= 10 ? String(Math.round(v)) : v.toFixed(2)) + '×' : '—';
+  const fmtPctOf = (r) => {
+    if (!Number.isFinite(r)) return '—';
+    const p = dust(r * 100), a = Math.abs(p);
+    const s = a >= 10 ? String(Math.round(p)) : a >= 1 ? p.toFixed(1).replace(/\.0$/, '') : a >= 0.01 ? String(+p.toPrecision(2)) : '0';
+    return minus(s) + '%';
+  };
   function fmtDiff(T, d) {
     if (!Number.isFinite(d)) return '—';
+    d = dust(d);
     const sign = d > 0 ? '+' : d < 0 ? '−' : '±', a = Math.abs(d);
-    return sign + (T.frac ? (a * 100 >= 10 ? (a * 100).toFixed(0) : (a * 100).toFixed(1)) + ' pts' : T.fmt === one ? (a >= 10 ? a.toFixed(0) : a.toFixed(1)) : T.fmt(a));
+    return sign + (T.frac ? (a === 0 ? '0' : a * 100 >= 10 ? (a * 100).toFixed(0) : (a * 100).toFixed(1)) + ' pts'
+      : T.fmt === one ? (a === 0 ? '0' : a >= 10 ? a.toFixed(0) : a.toFixed(1)) : T.fmt(a));
   }
   function axisValue(p, axis, T, form = S[axis === 'x' ? 'valueAsX' : 'valueAsY']) {
     if (!form || form === 'auto') return valFmt(T, p[axis + 'v']);
+    const spec = parseValueForm(form);
     const raw = T.raw || T, v = p[axis === 'x' ? 'rawX' : 'rawY'] ?? p[axis + 'v'], base = labelBase[axis];
-    const val = valFmt(raw, v), times = base > 0 ? fmtTimes(v / base) : '—', diff = Number.isFinite(base) ? fmtDiff(raw, v - base) : '—';
-    return { value: val, rel: times, vr: `${val} (${times})`, rv: `${times} (${val})`, delta: diff, vd: `${val} (${diff})` }[form] ?? val;
+    const val = valFmt(raw, v);
+    if (!spec) return val;
+    const parts = {
+      v: val,
+      r: base > 0 ? fmtTimes(v / base) : '—',
+      p: base > 0 ? fmtPctOf(v / base) : '—',
+      d: Number.isFinite(base) ? fmtDiff(raw, v - base) : '—',
+    };
+    const mainStr = spec.main.map((t) => parts[t]).join(', ');
+    return spec.paren.length ? `${mainStr} (${spec.paren.map((t) => parts[t]).join(', ')})` : mainStr;
   }
   // "Sep 27" this year, "Dec 2025" before it; full: "Sep 27, 2026"
   const fmtDay = (d, full) => new Date(d + 'T12:00:00').toLocaleDateString(undefined, full ? { year: 'numeric', month: 'short', day: 'numeric' }
@@ -2819,8 +2882,8 @@
     guideAxes: { t: 'enum', v: ['both', 'x', 'y'] }, guideBox: { t: 'enum', v: ['none', 'tint', 'hatch', 'gradient'] },
     guideBoxColor: { t: 'enum', v: ['model', 'grey'] }, zoneColor: { t: 'enum', v: ['theme', 'grey', 'model'] },
     nameAt: { t: 'enum', v: ['end', 'maxX'] }, tallRatio: { t: 'num', min: 1.2, max: 3 },
-    valueAsX: { t: 'enum', v: ['auto', 'value', 'rel', 'vr', 'rv', 'delta', 'vd'] },
-    valueAsY: { t: 'enum', v: ['auto', 'value', 'rel', 'vr', 'rv', 'delta', 'vd'] },
+    valueAsX: { t: 'valueForm' },
+    valueAsY: { t: 'valueForm' },
     valueVsX: { t: 'enum', v: ['axis', 'best'] }, valueVsY: { t: 'enum', v: ['axis', 'best'] },
     smallCaps: { t: 'bool' }, smallCapsOff: { t: 'bool' }, smallCapsAuto: { t: 'bool' },
     autoPts: { t: 'numberMap', min: 0, max: 1e9 }, autoBest: { t: 'bool' }, autoBestPct: { t: 'num', min: 0, max: 100 },
@@ -2835,6 +2898,7 @@
       if (v === undefined || v === null) continue;
       if (def.t === 'bool') { if (typeof v === 'boolean') out[k] = v; }
       else if (def.t === 'enum') { if (typeof v === 'string' && def.v.includes(v)) out[k] = v; }
+      else if (def.t === 'valueForm') { if (isValidValueForm(v)) out[k] = v; }
       else if (def.t === 'num') { if (typeof v === 'number' && Number.isFinite(v) && v >= def.min && v <= def.max) out[k] = v; }
       else if (def.t === 'metricKey') { if (typeof v === 'string' && /^(?:[a-zA-Z0-9_]+|ext:[a-zA-Z0-9_-]+)$/.test(v)) out[k] = v; }
       else if (def.t === 'metricKeyOrAxis') { if (typeof v === 'string' && (v === 'x' || v === 'y' || /^(?:[a-zA-Z0-9_]+|ext:[a-zA-Z0-9_-]+)$/.test(v))) out[k] = v; }
@@ -3128,7 +3192,8 @@
   }
   // "No mark" used to be markEffort 'none' (older saved views, sets and links); it's now the mark style, and the effort stays
   // a real one. ?lineStyle=off turns the lines off. Anything unknown falls back to the default.
-  const VALUE_FORMS = ['auto', 'value', 'rel', 'vr', 'rv', 'delta', 'vd'];
+  const VALUE_FORMS = VALUE_FORM_PRESETS;
+  const lastMix = { x: 'mix:v|d,p', y: 'mix:v|d,p' };
   function fixMarks() {
     if (!['top', 'low', 'medium', 'high', 'xhigh', 'max'].includes(S.ladderAt)) S.ladderAt = 'top';
     if (S.colorBy === 'open' || !['lab', 'effort', 'x', 'y', 'both'].includes(S.colorBy)) S.colorBy = 'lab';
@@ -3155,7 +3220,10 @@
     S.autoBestPct = num(S.autoBestPct, DEFAULT_STATE.autoBestPct, 0, 100); S.autoBasePts = num(S.autoBasePts, DEFAULT_STATE.autoBasePts, 0, 1e9);
     S.autoPts = Object.fromEntries(Object.entries(S.autoPts && typeof S.autoPts === 'object' ? S.autoPts : {}).filter(([k, v]) => typeof k === 'string' && Number.isFinite(v) && v >= 0 && v <= 1e9));
     S.autoBest = S.autoBest === true; S.autoBase = S.autoBase === true;
-    for (const k of ['valueAsX', 'valueAsY']) if (!VALUE_FORMS.includes(S[k])) S[k] = 'auto';
+    for (const k of ['valueAsX', 'valueAsY']) {
+      if (!isValidValueForm(S[k])) S[k] = 'auto';
+      if (isMixForm(S[k])) lastMix[k === 'valueAsX' ? 'x' : 'y'] = S[k];
+    }
     for (const k of ['valueVsX', 'valueVsY']) if (!['axis', 'best'].includes(S[k])) S[k] = 'axis';
     S.smallCaps = !!S.smallCaps; S.smallCapsOff = !!S.smallCapsOff; S.smallCapsAuto = !!S.smallCapsAuto;
     if (PM && !PM.PRICE_MODES.includes(S.price)) S.price = 'api';
@@ -3925,11 +3993,36 @@
     const valuesOn = S.valueLabels === 'x' || S.valueLabels === 'y' || S.valueLabels === 'both';
     S.shortEffort = valuesOn;
   }
+  function syncValueMix(axis, ex, T, hasRef) {
+    const asKey = axis === 'x' ? 'valueAsX' : 'valueAsY', form = S[asKey] || 'auto', mix = isMixForm(form);
+    const wrap = $(axis === 'x' ? 'valueMixX' : 'valueMixY');
+    if (!wrap) return;
+    wrap.hidden = !mix;
+    if (!mix) return;
+    const spec = parseValueForm(form) || { main: ['v'], paren: ['d', 'p'] };
+    const refTxt = hasRef && S[axis === 'x' ? 'valueVsX' : 'valueVsY'] === 'axis' ? `${axis.toUpperCase()}'s 1.0` : 'best shown';
+    const tokName = { v: 'Value', d: `Diff vs ${refTxt}`, p: `Percent of ${refTxt}`, r: `Multiple of ${refTxt}` };
+    const tokForm = { v: 'value', d: 'delta', p: 'pct', r: 'rel' };
+    for (const slot of ['main', 'paren']) {
+      const list = spec[slot], seg = wrap.querySelector(`.mix-seg[data-slot="${slot}"]`);
+      if (!seg) continue;
+      for (const b of seg.querySelectorAll('button[data-tok]')) {
+        const tok = b.dataset.tok, idx = list.indexOf(tok), on = idx >= 0;
+        b.setAttribute('aria-pressed', String(on));
+        const ord = b.querySelector('.mix-ord');
+        if (ord) ord.textContent = on && list.length > 1 ? String(idx + 1) : '';
+        const exVal = ex && T ? ` (${axisValue(ex, axis, T, tokForm[tok])})` : '';
+        b.title = `${tokName[tok]}${exVal} — ${on ? 'click to remove' : `click to add to ${slot === 'main' ? 'main' : 'parentheses'}`}`;
+      }
+    }
+    const swap = wrap.querySelector('.mix-swap');
+    if (swap) swap.disabled = !spec.paren.length;
+  }
   function syncControls() {
     fixAxes();
     applyShortEffortAuto();
     renderMetricMenus(); $('activeOnly').checked = S.activeOnly; $('markSel').value = S.markEffort; $('fullFrontier').checked = S.fullFrontier; $('valueFront').checked = !!S.valueFront; $('shortEffort').checked = !!S.shortEffort;
-    $('nameAtMaxX').checked = S.nameAt === 'maxX'; $('smallCaps').checked = S.smallCaps; $('valueVsX').value = S.valueVsX; $('valueVsY').value = S.valueVsY; $('valueAsX').value = S.valueAsX; $('valueAsY').value = S.valueAsY; $('tallRatio').value = S.tallRatio; $('tallRatioOut').textContent = (+S.tallRatio).toFixed(1) + '×'; syncAuto();
+    $('nameAtMaxX').checked = S.nameAt === 'maxX'; $('smallCaps').checked = S.smallCaps; $('valueVsX').value = S.valueVsX; $('valueVsY').value = S.valueVsY; $('valueAsX').value = isMixForm(S.valueAsX) ? 'custom' : S.valueAsX; $('valueAsY').value = isMixForm(S.valueAsY) ? 'custom' : S.valueAsY; syncValueMix('x'); syncValueMix('y'); $('tallRatio').value = S.tallRatio; $('tallRatioOut').textContent = (+S.tallRatio).toFixed(1) + '×'; syncAuto();
     $('extFamSeg')?.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === (S.extWithFamily || 'auto'))));
     $('showDeprecated').checked = S.showDeprecated; $('openOnly').checked = S.openOnly; $('hideOlder').checked = S.hideOlder; $('allLabs').checked = S.allLabs; $('addEffort').value = S.addEffort; $('themeSel').value = S.theme;
     const seedEl = $('benchSeed'); if (seedEl) seedEl.value = pickState().seed;
@@ -4246,7 +4339,52 @@
   $('zoneSeg').addEventListener('click', zoneColorSync); syncs.push(zoneColorSync);
   $('rampSel').addEventListener('change', (e) => { S.ramp = e.target.value; markDirty(); save(); render(); });
   $('valueFront').addEventListener('change', (e) => { S.valueFront = e.target.checked; markDirty(); save(); render(); });
-  for (const k of ['valueAsX', 'valueAsY', 'valueVsX', 'valueVsY']) $(k).addEventListener('change', (e) => { S[k] = e.target.value; markDirty(); save(); render(); });
+  for (const a of ['x', 'y']) {
+    const asKey = a === 'x' ? 'valueAsX' : 'valueAsY', vsKey = a === 'x' ? 'valueVsX' : 'valueVsY';
+    $(asKey).addEventListener('change', (e) => {
+      const v = e.target.value;
+      if (v === 'custom') {
+        const prev = parseValueForm(S[asKey]);
+        S[asKey] = prev && S[asKey] !== 'value' ? encodeMix(prev.main, prev.paren) : lastMix[a];
+        lastMix[a] = S[asKey];
+      } else {
+        S[asKey] = v;
+      }
+      markDirty(); save(); render();
+    });
+    $(vsKey).addEventListener('change', (e) => { S[vsKey] = e.target.value; markDirty(); save(); render(); });
+  }
+  $('valueAsWrap').addEventListener('click', (e) => {
+    const swap = e.target.closest('button.mix-swap');
+    if (swap) {
+      const a = swap.dataset.axis, asKey = a === 'x' ? 'valueAsX' : 'valueAsY';
+      const spec = parseValueForm(S[asKey]);
+      if (!spec || !spec.paren.length) return;
+      S[asKey] = lastMix[a] = encodeMix(spec.paren, spec.main);
+      markDirty(); save(); render();
+      return;
+    }
+    const btn = e.target.closest('.mix-seg button[data-tok]');
+    if (!btn) return;
+    const seg = btn.closest('.mix-seg'), a = seg.dataset.axis, slot = seg.dataset.slot, other = slot === 'main' ? 'paren' : 'main', tok = btn.dataset.tok;
+    const asKey = a === 'x' ? 'valueAsX' : 'valueAsY';
+    const spec = parseValueForm(S[asKey]) || { main: ['v'], paren: ['d', 'p'] };
+    const main = spec.main.slice(), paren = spec.paren.slice();
+    const cur = slot === 'main' ? main : paren, alt = other === 'main' ? main : paren;
+    const idx = cur.indexOf(tok);
+    if (idx >= 0) {
+      if (slot === 'main' && main.length === 1 && !paren.length) return;
+      cur.splice(idx, 1);
+      if (!main.length && paren.length) main.push(paren.shift());
+    } else {
+      const oi = alt.indexOf(tok);
+      if (oi >= 0) alt.splice(oi, 1);
+      cur.push(tok);
+      if (!main.length && paren.length) main.push(paren.shift());
+    }
+    S[asKey] = lastMix[a] = encodeMix(main, paren);
+    markDirty(); save(); render();
+  });
   $('nameAtMaxX').addEventListener('change', (e) => { S.nameAt = e.target.checked ? 'maxX' : 'end'; if (e.target.checked && !S.smallCapsOff && !S.smallCaps) { S.smallCaps = S.smallCapsAuto = true; } else if (!e.target.checked && S.smallCapsAuto) { S.smallCaps = S.smallCapsAuto = false; } $('smallCaps').checked = S.smallCaps; markDirty(); save(); render(); });
   $('smallCaps').addEventListener('change', (e) => { S.smallCaps = e.target.checked; S.smallCapsOff = !e.target.checked; S.smallCapsAuto = false; markDirty(); save(); render(); });
   let tallFrame = 0;
@@ -5210,7 +5348,7 @@
     const bestRaw = (axis) => { const low = METRICS[S[axis]].better === 'low', vs = points.map((p) => p[axis === 'x' ? 'rawX' : 'rawY']).filter(Number.isFinite); return vs.length ? (low ? Math.min(...vs) : Math.max(...vs)) : NaN; };
     labelBase = { x: X.ref && S.valueVsX === 'axis' ? X.ref.value : bestRaw('x'), y: Y.ref && S.valueVsY === 'axis' ? Y.ref.value : bestRaw('y') };
     // each "as" list shows what its forms look like on a real dot: the best shown one that isn't the reference itself
-    const FORM_NAME = { auto: 'match axis', value: 'value', rel: '×', vr: 'value (×)', rv: '× (value)', delta: '±', vd: 'value (±)' };
+    const FORM_NAME = { auto: 'match axis', value: 'value', rel: '×', vr: 'value (×)', rv: '× (value)', pct: '%', vp: 'value (%)', pv: '% (value)', delta: '±', vd: 'value (±)', dv: '± (value)', dp: '± (%)', pd: '% (±)', vdp: 'value (±, %)', custom: 'mix & match' };
     const exYLow = METRICS[S.y].better === 'low', bothOf = (all) => points.filter((p) => (all || !p.auto) && Number.isFinite(p.rawX) && Number.isFinite(p.rawY) && p.rawX !== labelBase.x && p.rawY !== labelBase.y)
       .sort((p, q) => exYLow ? p.rawY - q.rawY : q.rawY - p.rawY)[0], exBoth = bothOf(false) || bothOf(true);
     if (!isExport) {
@@ -5218,16 +5356,22 @@
         const T = a === 'x' ? X : Y, raw = a === 'x' ? 'rawX' : 'rawY', low = METRICS[S[a]].better === 'low', base = labelBase[a];
         const exOf = (all) => points.filter((p) => (all || !p.auto) && Number.isFinite(p[raw]) && p[raw] !== base).sort((p, q) => low ? p[raw] - q[raw] : q[raw] - p[raw])[0];
         const ex = exBoth || exOf(false) || exOf(true);
-        const sel = $(a === 'x' ? 'valueAsX' : 'valueAsY'), vs = $(a === 'x' ? 'valueVsX' : 'valueVsY'), hasRef = !!T.ref;
+        const asKey = a === 'x' ? 'valueAsX' : 'valueAsY', vsKey = a === 'x' ? 'valueVsX' : 'valueVsY';
+        const curForm = S[asKey] || 'auto', mix = isMixForm(curForm);
+        const sel = $(asKey), vs = $(vsKey), hasRef = !!T.ref;
         let og = sel.querySelector('optgroup'); if (!og) { og = document.createElement('optgroup'); og.append(...sel.querySelectorAll('option')); sel.append(og); }
-        og.label = ex ? `Examples: ${ex.m.label}` : 'Write each value as'; sel.value = S[a === 'x' ? 'valueAsX' : 'valueAsY'] || 'auto';
-        for (const o of sel.options) o.textContent = ex ? `${axisValue(ex, a, T, o.value)} · ${FORM_NAME[o.value]}` : FORM_NAME[o.value];
+        og.label = ex ? `Examples: ${ex.m.label}` : 'Write each value as'; sel.value = mix ? 'custom' : curForm;
+        for (const o of sel.options) {
+          if (o.value === 'custom') o.textContent = mix ? (ex ? `${axisValue(ex, a, T, curForm)} · ${FORM_NAME.custom}` : FORM_NAME.custom) : 'Mix & match…';
+          else o.textContent = ex ? `${axisValue(ex, a, T, o.value)} · ${FORM_NAME[o.value]}` : FORM_NAME[o.value];
+        }
         sel.title = ex ? `How each dot's ${a.toUpperCase()} value is written. The examples are ${ex.m.label}.` : sel.title;
-        vs.options[0].disabled = !hasRef; vs.value = hasRef ? S[a === 'x' ? 'valueVsX' : 'valueVsY'] : 'best';
-        vs.hidden = ['auto', 'value'].includes(S[a === 'x' ? 'valueAsX' : 'valueAsY']);
+        vs.options[0].disabled = !hasRef; vs.value = hasRef ? S[vsKey] : 'best';
+        vs.hidden = !formUsesBase(curForm);
+        syncValueMix(a, ex, T, hasRef);
       }
-      let baseNotes = ['x', 'y'].filter((a) => (S.valueLabels === 'both' || S.valueLabels === a || (a === 'y' && ladder)) && !['auto', 'value'].includes(S[a === 'x' ? 'valueAsX' : 'valueAsY']) && !(a === 'x' ? X : Y).ref)
-        .map((a) => `${a.toUpperCase()} values by the dots: × and ± compare with the best shown, ${effectiveMetric(S[a], subActive, S.price).fmt(labelBase[a])}.`);
+      let baseNotes = ['x', 'y'].filter((a) => (S.valueLabels === 'both' || S.valueLabels === a || (a === 'y' && ladder)) && formUsesBase(S[a === 'x' ? 'valueAsX' : 'valueAsY']) && (!(a === 'x' ? X : Y).ref || S[a === 'x' ? 'valueVsX' : 'valueVsY'] === 'best'))
+        .map((a) => `${a.toUpperCase()} values by the dots: ×, % and ± compare with the best shown, ${effectiveMetric(S[a], subActive, S.price).fmt(labelBase[a])}.`);
       if ([S.x, S.y].includes('planCost')) {
         const api = [...new Set(chosen.filter((m) => m.planInfo?.startsWith('No plan data')).map((m) => m.familyName))];
         const thin = [...new Set(points.filter((p) => p.m.planThin).map((p) => p.m.familyName))];
@@ -6014,7 +6158,7 @@
       const core = `${nm}${showEff ? ' ' + p.m.effort : ''}`;
       if (S.valueLabels !== 'off') {
         if (!valueIds || valueIds.has(p.m.id)) {
-          const yTxt = axisValue(p, 'y', Y), xTxt = subX ? (X.ref ? axisValue(p, 'x', X) : valStr) : axisValue(p, 'x', X);
+          const yTxt = axisValue(p, 'y', Y), xTxt = subX && !X.ref && S.valueAsX === 'auto' ? valStr : axisValue(p, 'x', X);
           const vTxt = S.valueLabels === 'y' ? yTxt : S.valueLabels === 'x' ? xTxt : `${xTxt} · ${yTxt}`;
           if (S.labels === 'none') return `${p.isLane2 && !vTxt.includes('≈') ? '≈ ' : ''}${vTxt}`;
           return `${p.isLane2 && !vTxt.includes('≈') ? '≈ ' : ''}${core} · ${vTxt}`;

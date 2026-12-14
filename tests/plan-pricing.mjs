@@ -360,6 +360,16 @@ test('9. Typed scrubSet covers 100% of live index.html snapshot() keys (63 typed
   };
   assert.deepEqual(PM.scrubSet(hostEnumSample), hostEnumSample);
 
+  // Value-label presets and custom mix-and-match strings
+  for (const good of ['auto', 'value', 'rel', 'vr', 'rv', 'pct', 'vp', 'pv', 'delta', 'vd', 'dv', 'dp', 'pd', 'vdp', 'mix:v', 'mix:d|p', 'mix:p|d', 'mix:v|d,p', 'mix:v,d|p,r', 'mix:r,p,d,v']) {
+    assert.equal(PM.isValidValueForm(good), true, `Expected valid valueForm: ${good}`);
+    assert.deepEqual(PM.scrubSet({ valueAsX: good, valueAsY: good }), { valueAsX: good, valueAsY: good });
+  }
+  for (const bad of ['', 'custom', 'mix:', 'mix:|p', 'mix:v,v', 'mix:v|v', 'mix:v|d,v', 'mix:x', 'mix:v|d|p', 'mix:v,d,p,r,v', 'constructor']) {
+    assert.equal(PM.isValidValueForm(bad), false, `Expected invalid valueForm: ${bad}`);
+    assert.deepEqual(PM.scrubSet({ valueAsX: bad, valueAsY: bad }), {});
+  }
+
   const dirty = {
     x: 'costPerTask', y: 'intelligence', price: 'plan',
     subPlans: { anthropic: 'Claude Max 20x', sentinel: 'SENTINEL_LOCAL_PLAN' },

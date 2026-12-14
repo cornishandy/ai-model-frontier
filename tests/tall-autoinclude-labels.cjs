@@ -123,11 +123,69 @@ const choose = (page, sel, v) => page.evaluate(([sel, v]) => { const s = documen
     assert.deepEqual(vx, { hidden: false, v: 'best', axisOff: true, text: "vs X's 1.0" });
   });
 
+  await scenario(browser, 'value-forms-diff-pct-and-mix-and-match', desk, 'valueLabels=y&valueAsY=dp', async (p) => {
+    const chartTexts = () => p.locator('#chart text').allTextContents();
+    // 1. Diff with % of best in parentheses: ± (%)
+    let ySel = await p.$eval('#valueAsY', (s) => ({ v: s.value, t: s.selectedOptions[0]?.textContent }));
+    assert.equal(ySel.v, 'dp'); assert.match(ySel.t, /± \(%\)$/, 'Closed list shows ± (%)');
+    assert.equal(await p.$eval('#valueMixY', (el) => el.hidden), true, 'Mix builder hidden for preset');
+    assert.ok((await chartTexts()).some((t) => /−[\d.]+(?: pts)? \(\d+(?:\.\d+)?%\)/.test(t)), 'Dots show −diff (% of best)');
+    assert.match(await p.textContent('#relativeNote'), /×, % and ± compare with the best shown/, 'Note mentions %, × and ±');
+
+    // 2. Vice versa: % (±)
+    await choose(p, '#valueAsY', 'pd'); await p.waitForTimeout(200);
+    ySel = await p.$eval('#valueAsY', (s) => ({ v: s.value, t: s.selectedOptions[0]?.textContent }));
+    assert.equal(ySel.v, 'pd'); assert.match(ySel.t, /% \(±\)$/);
+    assert.ok((await chartTexts()).some((t) => /\d+(?:\.\d+)?% \(−[\d.]+(?: pts)?\)/.test(t)), 'Dots show % (−diff)');
+
+    // 3. With the raw number included: value (±, %)
+    await choose(p, '#valueAsY', 'vdp'); await p.waitForTimeout(200);
+    ySel = await p.$eval('#valueAsY', (s) => ({ v: s.value, t: s.selectedOptions[0]?.textContent }));
+    assert.equal(ySel.v, 'vdp'); assert.match(ySel.t, /value \(±, %\)$/);
+    assert.ok((await chartTexts()).some((t) => /\d+%? \(−[\d.]+(?: pts)?, \d+(?:\.\d+)?%\)/.test(t)), 'Dots show value (−diff, %)');
+
+    // 4. Respects whatever is chosen in the reference/vs dropdowns (Y's 1.0 = median vs best shown)
+    await choose(p, '#yRel', 'median'); await p.waitForTimeout(200);
+    assert.equal(await p.$eval('#valueVsY', (s) => s.value), 'axis');
+    assert.ok((await chartTexts()).some((t) => /\+[\d.]+(?: pts)?, 1\d\d%/.test(t)), 'Comparing vs median produces +diff and >100%');
+    await choose(p, '#valueVsY', 'best'); await p.waitForTimeout(200);
+    assert.equal((await chartTexts()).some((t) => /\+[\d.]+(?: pts)?, 1\d\d%/.test(t)), false, 'Switching vs dropdown to best shown removes >100%');
+
+    // 5. Mix & match: inherits vdp (mix:v|d,p), allows moving chips, swapping, and survives reload
+    await choose(p, '#valueAsY', 'custom'); await p.waitForTimeout(200);
+    assert.equal(await p.$eval('#valueMixY', (el) => el.hidden), false, 'Mix builder opens for Mix & match');
+    assert.equal(await p.evaluate(() => window.__tall.S.valueAsY), 'mix:v|d,p');
+    assert.match(await p.$eval('#valueAsY', (s) => s.selectedOptions[0]?.textContent), /mix & match$/);
+    // Move ± from ( ) into Main -> mix:v,d|p
+    await p.click('#valueMixY .mix-seg[data-slot="main"] button[data-tok="d"]'); await p.waitForTimeout(200);
+    assert.equal(await p.evaluate(() => window.__tall.S.valueAsY), 'mix:v,d|p');
+    assert.deepEqual(
+      await p.$$eval('#valueMixY .mix-seg[data-slot="main"] .mix-ord', (els) => els.map((e) => e.textContent)),
+      ['1', '2', '', ''],
+      'Main order badges reflect 1, 2 order',
+    );
+    assert.ok((await chartTexts()).some((t) => /\d+%?, −[\d.]+(?: pts)? \(\d+(?:\.\d+)?%\)/.test(t)), 'Dots render custom mix: value, −diff (%)');
+    // Swap Main <-> ( ) -> mix:p|v,d
+    await p.click('#valueMixY button.mix-swap'); await p.waitForTimeout(200);
+    assert.equal(await p.evaluate(() => window.__tall.S.valueAsY), 'mix:p|v,d');
+    assert.ok((await chartTexts()).some((t) => /\d+(?:\.\d+)?% \(\d+%?, −[\d.]+(?: pts)?\)/.test(t)), 'Swap flips to % (value, −diff)');
+    // Persists across reload (strip query override so localStorage drives state)
+    await p.goto(origin, { waitUntil: 'domcontentloaded' });
+    await p.waitForFunction(() => document.querySelector('#chart circle[data-id]'));
+    assert.equal(await p.evaluate(() => window.__tall.S.valueAsY), 'mix:p|v,d', 'Custom mix survives reload');
+    assert.equal(await p.$eval('#valueAsY', (s) => s.value), 'custom');
+    assert.equal(await p.$eval('#valueMixY', (el) => el.hidden), false);
+  });
+
   await scenario(browser, 'negative-times-values-take-a-true-minus', desk, 'y=omniscience&yRel=median&valueLabels=y&valueAsY=rel', async (p) => {
     const texts = await p.locator('#chart text').allTextContents();
     assert.deepEqual(texts.filter((t) => /-\d[\d.]*×/.test(t)), [], 'No × value or tick prints a hyphen for minus');
     const neg = await p.evaluate(() => window.__tall.points.some((q) => q.yv < 0));
     if (neg) assert.ok(texts.some((t) => /−\d[\d.]*×/.test(t)), 'Negative × values print a true minus');
+    await choose(p, '#valueAsY', 'pct'); await p.waitForTimeout(200);
+    const pctTexts = await p.locator('#chart text').allTextContents();
+    assert.deepEqual(pctTexts.filter((t) => /-\d[\d.]*%/.test(t)), [], 'No % value prints a hyphen for minus');
+    if (neg) assert.ok(pctTexts.some((t) => /−\d[\d.]*%/.test(t)), 'Negative % values print a true minus');
     assert.doesNotMatch(await p.getAttribute('#smallCapsLabel', 'title'), /Priors/, 'The small-caps hover text says only what it does');
   });
 

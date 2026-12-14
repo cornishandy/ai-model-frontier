@@ -814,8 +814,8 @@
     zoneColor:         { scope: 'public', type: 'enum', values: ['theme', 'grey', 'model'] },
     nameAt:            { scope: 'public', type: 'enum', values: ['end', 'maxX'] },
     tallRatio:         { scope: 'public', type: 'number', min: 1.2, max: 3 },
-    valueAsX:          { scope: 'public', type: 'enum', values: ['auto', 'value', 'rel', 'vr', 'rv', 'delta', 'vd'] },
-    valueAsY:          { scope: 'public', type: 'enum', values: ['auto', 'value', 'rel', 'vr', 'rv', 'delta', 'vd'] },
+    valueAsX:          { scope: 'public', type: 'valueForm' },
+    valueAsY:          { scope: 'public', type: 'valueForm' },
     valueVsX:          { scope: 'public', type: 'enum', values: ['axis', 'best'] },
     valueVsY:          { scope: 'public', type: 'enum', values: ['axis', 'best'] },
     smallCaps:         { scope: 'public', type: 'boolean' },
@@ -830,6 +830,15 @@
   };
 
   const DEFAULT_EFFORTS = new Set(['non-reasoning', 'minimal', 'low', 'medium', 'default', 'high', 'xhigh', 'max']);
+  const VALUE_FORM_PRESETS = ['auto', 'value', 'rel', 'vr', 'rv', 'pct', 'vp', 'pv', 'delta', 'vd', 'dv', 'dp', 'pd', 'vdp'];
+
+  function isValidValueForm(v) {
+    if (typeof v !== 'string') return false;
+    if (VALUE_FORM_PRESETS.includes(v)) return true;
+    if (!/^mix:[vdpr](?:,[vdpr]){0,3}(?:\|[vdpr](?:,[vdpr]){0,3})?$/.test(v)) return false;
+    const tokens = v.slice(4).split(/[,|]/);
+    return new Set(tokens).size === tokens.length;
+  }
 
   function validateSnapshotCoverage(hostKeys) {
     const missing = [];
@@ -869,6 +878,9 @@
           break;
         case 'enum':
           if (typeof v === 'string' && def.values.includes(v)) out[k] = v;
+          break;
+        case 'valueForm':
+          if (isValidValueForm(v)) out[k] = v;
           break;
         case 'number':
           if (typeof v === 'number' && Number.isFinite(v) && v >= def.min && v <= def.max) out[k] = v;
@@ -978,7 +990,7 @@
 
   return {
     PUBLIC_DEFAULT_ESTIMATES, PLANS_STORAGE_KEY, PRICE_MODES, DATA_SOURCES, DATA_SOURCE_LABELS, LEGACY_AXES, PRICE_ELIGIBLE_METRICS, UTIL_STEPS, LAB_ORDER,
-    DISCLOSURES, SNAPSHOT_SCHEMA,
+    DISCLOSURES, SNAPSHOT_SCHEMA, VALUE_FORM_PRESETS, isValidValueForm,
     normalizeLab, labName, getPlan, getAllowanceTable, parseFeeInput, parseCountInput, normalizeCount, fmtFeeEcho,
     getExampleProfile, sanitizeProfile, loadLocalProfile, saveLocalProfile,
     resolveInitialPrice, switchFromLegacyAxes, hasActiveLegacyAxis, isPriceEligibleAxis,
