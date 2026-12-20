@@ -20,9 +20,13 @@ const ownerLogin = s => typeof s === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}
 const here = path.dirname(fileURLToPath(import.meta.url));
 const BILLING = { claudeAgent: 'subscription', codex: 'subscription', codex_lean: 'subscription', antigravity: 'subscription', codex_openai_api: 'api', opencode: 'api', grok: 'unknown' };
 const LABELS = { claudeAgent: 'Claude', codex: 'Codex', codex_lean: 'Codex · lean reviewers', codex_openai_api: 'Codex — OpenAI API (paid)', antigravity: 'Antigravity', opencode: 'OpenCode', grok: 'Grok' };
-const TURN_EFFORTS = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'non-reasoning', 'default'];
+const TURN_EFFORTS = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'persistent', 'non-reasoning', 'default'];
+// Group by native driver. Older T3 records can name the route instead.
+const TURN_LABS = { claudeAgent: 'anthropic', codex: 'openai', codex_lean: 'openai', antigravity: 'google' };
+// Keep known amounts when another turn with the same model has no price.
+const turnDayKey = ({d, inst, family, cost}) => `${d}:${inst}:${family || ''}:${cost === null}`;
 const TURN_EFFORT_ALIASES = { none: 'non-reasoning', adaptive: 'default' };
-const MODEL_EFFORT_SUFFIX_RE = /^(.+)-(minimal|low|medium|high|xhigh|max)$/i;
+const MODEL_EFFORT_SUFFIX_RE = /^(.+)-(minimal|low|medium|high|xhigh|max|persistent)$/i;
 // Antigravity's names for Gemini 3.1 Pro (the owner confirmed). T3 Code's usageModelAliases setting overrides these.
 const DEFAULT_MODEL_ALIASES = { 'gemini-pro-agent': 'gemini-3.1-pro-preview', 'gemini-pro-default': 'gemini-3.1-pro-preview' };
 class UsageError extends Error {}
@@ -522,17 +526,24 @@ function parseTurnEffort(rawOptions, rawModel) {
   return { model: rawModel, effort: 'default' };
 }
 
-function readT3(home, noProjects, openCodeEvents, warn, note, antigravityCovered = new Set()) {
+function readT3(home, noProjects, openCodeEvents, warn, note, antigravityCovered = new Set(), instances = {}) {
   const file = path.join(home, '.t3/userdata/statev2.sqlite');
   if (!fs.existsSync(file)) { warn('T3 state database is missing'); note('missing_source', 't3-turns'); return { events: [], excluded: 0, covered: 0, absent: 0, turnRecords: [], grokTurnMeta: new Map(), grokSessionMeta: new Map() }; }
   const rows = fetchDatabaseRows(file, 'T3 state', db => query(db, `SELECT t.provider_turn_id,t.provider_thread_id,t.started_at,t.completed_at,json_extract(t.payload_json,'$.turnTokenUsage') usage,coalesce(a.provider_instance_id,r.provider_instance_id,pt.provider_instance_id,s.provider_instance_id,a.provider,r.provider,pt.provider,s.provider) instance,coalesce(a.provider,r.provider,pt.driver,s.driver,pt.provider,s.provider) driver,coalesce(json_extract(t.payload_json,'$.modelSelection.model'),json_extract(a.payload_json,'$.modelSelection.model'),json_extract(r.payload_json,'$.modelSelection.model')) model,coalesce(json_extract(t.payload_json,'$.modelSelection.options'),json_extract(a.payload_json,'$.modelSelection.options'),json_extract(r.payload_json,'$.modelSelection.options')) options,p.workspace_root FROM orchestration_v2_projection_provider_turns t LEFT JOIN orchestration_v2_projection_run_attempts a ON a.attempt_id=t.run_attempt_id LEFT JOIN orchestration_v2_projection_runs r ON r.run_id=a.run_id LEFT JOIN orchestration_v2_projection_provider_threads pt ON pt.provider_thread_id=t.provider_thread_id LEFT JOIN orchestration_v2_projection_provider_sessions s ON s.provider_session_id=pt.provider_session_id LEFT JOIN projection_threads th ON th.thread_id=t.thread_id LEFT JOIN projection_projects p ON p.project_id=th.project_id`, 'T3 state'));
   const events = [], turnRecords = [], grokTurnMeta = new Map(), grokSessionSeen = new Map();
   let excluded = 0, covered = 0, absent = 0;
   for (const r of rows) {
-    // Capture per-effort completed turn telemetry across all drivers (for personal cost-per-turn chart only).
-    if (r.completed_at && Number.isFinite(Date.parse(r.completed_at)) && r.model && safeId(r.model)) {
-      const { model: cleanModel, effort } = parseTurnEffort(r.options, r.model);
-      if (effort && safeId(cleanModel)) {
+    // Keep T3's main-agent counters independent of the request scan. A missing
+    // counter must not make an incomplete week look like it fits a smaller plan.
+    const completedTs = r.completed_at ? Date.parse(r.completed_at) : NaN;
+    if (Number.isFinite(completedTs) && completedTs > 0) {
+      const driver = (Object.hasOwn(instances, r.instance) ? instances[r.instance]?.driver : null) ?? r.driver;
+      const billing = Object.hasOwn(BILLING, r.instance) ? BILLING[r.instance] : null;
+      const lab = safeId(r.instance) && billing !== 'api' && Object.hasOwn(TURN_LABS, driver) ? TURN_LABS[driver] : null;
+      const { model, effort } = parseTurnEffort(r.options, r.model);
+      const cleanModel = safeId(model) ? model : null;
+      let sample = null;
+      if (cleanModel) {
         let grokTurnKey = null, grokSessionId = null;
         if (r.driver === 'grok' && typeof r.provider_turn_id === 'string') {
           const gm = /%3Agrok%3A([0-9a-f-]+)%3Aturn%3A(\d+)/i.exec(r.provider_turn_id);
@@ -553,11 +564,12 @@ function readT3(home, noProjects, openCodeEvents, warn, note, antigravityCovered
             const fresh = tu.inputTokens - tu.cachedInputTokens - tu.cacheCreationTokens;
             const vals = [fresh, tu.cachedInputTokens, tu.cacheCreationTokens, tu.outputTokens, tu.reasoningTokens];
             if (vals.every(isCount) && vals[4] <= vals[3]) {
-              turnRecords.push({ model: cleanModel, effort, ts: Date.parse(r.completed_at), t: vals, providerCost: null, grokTurnKey, grokSessionId });
+              sample = { effort, t: vals, providerCost: null, grokTurnKey, grokSessionId, hasSubagents: tu.hasSubagents === true };
             }
           }
         }
       }
+      if (sample || lab) turnRecords.push({ ...sample, model: cleanModel, lab, ts: completedTs, instance: r.instance, driver });
     }
     // An Antigravity instance with its own call records: its T3 turns would count the same use again.
     const eligible = (r.driver === 'antigravity' && !antigravityCovered.has(r.instance)) || r.driver === 'opencode';
@@ -674,7 +686,7 @@ export async function collect({ home = os.homedir(), aaFile = path.join(here, '.
   const cache = await readCache(home, noProjects, warning);
   const oc = readOpenCode(home, noProjects, warning, note);
   const ag = readAntigravity(home, Object.keys(instances).filter(id => instances[id].driver === 'antigravity' && safeId(id)), warning, note);
-  const t3 = readT3(home, noProjects, oc.events, warning, note, ag.covered);
+  const t3 = readT3(home, noProjects, oc.events, warning, note, ag.covered, instances);
   const events = [...cache.events, ...oc.events, ...ag.events, ...t3.events];
   requireThat(events.length > 0, 'No verified usage records found');
   // Sensitive basenames are omitted; infrequent names share one anonymous group.
@@ -690,13 +702,17 @@ export async function collect({ home = os.homedir(), aaFile = path.join(here, '.
   for (const e of events) if (e.project !== null && projectDays.get(e.project).size === 1) e.project = '(other)';
   const { rates, aa } = loadPrices(home, aaFile, warning);
   const modelIds = [...new Set(events.map(e => e.model))].sort();
-  const instanceIds = [...new Set(events.map(e => e.instance))].sort();
+  // A native route can have T3 turns even when the request scan never saw it.
+  const drivers = new Map(events.map(e => [e.instance, e.driver]));
+  for (const rec of t3.turnRecords) if (rec.lab && !drivers.has(rec.instance)) drivers.set(rec.instance, rec.driver);
+  const instanceIds = [...drivers.keys()].sort();
   const projects = [...new Set(events.map(e => e.project).filter(Boolean))].sort();
   const models = modelIds.map(id => resolvePrice(id, aliases, rates, aa, events.filter(e => e.model === id).every(e => e.providerCost !== null)));
   const instanceInfo = instanceIds.map(id => {
     const units = new Set(events.filter(e => e.instance === id).map(e => e.requestUnit ?? 'calls'));
-    requireThat(units.size === 1, 'Usage instance: mixed request units');
-    return { id, label: instances[id]?.label ?? LABELS[id] ?? id, driver: instances[id]?.driver ?? events.find(e => e.instance === id).driver, billing: BILLING[id] ?? 'unknown', requestUnit: [...units][0] };
+    requireThat(units.size <= 1, 'Usage instance: mixed request units');
+    const cfg = Object.hasOwn(instances, id) ? instances[id] : null;
+    return { id, label: cfg?.label ?? LABELS[id] ?? id, driver: cfg?.driver ?? drivers.get(id), billing: Object.hasOwn(BILLING, id) ? BILLING[id] : 'unknown', requestUnit: [...units][0] ?? 'turns' };
   });
   const mi = new Map(modelIds.map((id,i) => [id,i])), ii = new Map(instanceIds.map((id,i) => [id,i])), pi = new Map(projects.map((id,i) => [id,i]));
   const days = new Map(), hours = new Map(), sessionDays = new Map(), sessions = new Set(), sources = new Map();
@@ -724,12 +740,15 @@ export async function collect({ home = os.homedir(), aaFile = path.join(here, '.
     return turnPriceCache.get(k);
   };
   const turnBuckets = new Map();
+  const turnDay = ts => {
+    const { year, month, day } = Object.fromEntries(formatter.formatToParts(ts).map(x => [x.type, x.value]));
+    return `${year}-${month}-${day}`;
+  };
   const addTurnSample = (modelId, effort, ts, cost) => {
     if (!effort || !(cost > 0) || !Number.isFinite(cost) || !Number.isFinite(ts) || ts <= 0) return;
     const resolved = resolveTurnModel(modelId, false);
     if (!resolved.aa || /[\\/]/.test(resolved.aa)) return;
-    const parts = Object.fromEntries(formatter.formatToParts(ts).map(x => [x.type, x.value]));
-    const day = `${parts.year}-${parts.month}-${parts.day}`;
+    const day = turnDay(ts);
     const key = `${resolved.aa}::${effort}`;
     let b = turnBuckets.get(key);
     if (!b) { b = { aa: resolved.aa, effort, turns: 0, costUsd: 0, costs: [], first: day, last: day }; turnBuckets.set(key, b); }
@@ -780,10 +799,21 @@ export async function collect({ home = os.homedir(), aaFile = path.join(here, '.
       addTurnSample(meta.model || g.model, meta.effort, g.ts, g.cost);
     }
   }
+  const dailyTurns = new Map();
   for (const rec of turnRecs) {
     if (rec.grokTurnKey && coveredGrokTurns.has(rec.grokTurnKey)) continue;
-    const resolved = resolveTurnModel(rec.model, false);
-    const cost = eventCost(rec, resolved.price);
+    const resolved = rec.model && resolveTurnModel(rec.model, false);
+    const cost = rec.t && resolved ? eventCost(rec, resolved.price) : null;
+    if (rec.lab) {
+      const family = resolved?.lab === rec.lab && safeAaFamily(resolved.aa) ? resolved.aa : null;
+      const bucket = { d: turnDay(rec.ts), inst: ii.get(rec.instance), lab: rec.lab, family, turns: 0, cost: family && cost !== null ? 0 : null };
+      const key = turnDayKey(bucket);
+      const row = dailyTurns.get(key) || bucket;
+      row.turns++;
+      if (rec.hasSubagents) row.hasSubagents = true;
+      if (row.cost !== null) row.cost += cost;
+      dailyTurns.set(key, row);
+    }
     if (cost !== null && cost > 0) addTurnSample(rec.model, rec.effort, rec.ts, cost);
   }
   const turnCosts = [...turnBuckets.values()]
@@ -803,6 +833,9 @@ export async function collect({ home = os.homedir(), aaFile = path.join(here, '.
   const unpriced = new Set([...coverage.values()].filter(x => x.code === 'unpriced_model').map(x => x.modelIdx));
   if (unpriced.size) warning(`Unpriced models: ${unpriced.size}; costs remain unknown`);
   const payload = { coverage: [...coverage.values()].sort((a,b) => `${a.code}:${a.source}:${a.modelIdx}`.localeCompare(`${b.code}:${b.source}:${b.modelIdx}`)), ...(turnCosts.length ? { turnCosts } : {}), schema: 'aimf-usage/1', generatedAt: now.toISOString(), tz, range: { first: dayList[0].d, last: dayList.at(-1).d }, sources: [...sources.values()].sort((a,b) => a.id.localeCompare(b.id)), instances: instanceInfo, models, projects, days: dayList, hours: [...hours.values()].sort((a,b) => a[0]-b[0] || a[1]-b[1]).map(r => [...r.slice(0,3),roundCost(r[3])]), sessions: { count: sessions.size, byDay: [...sessionDays].sort(([a],[b]) => a.localeCompare(b)).map(([d,s]) => [d,s.size]) } };
+  if (dailyTurns.size) payload.turnDays = [...dailyTurns.values()]
+    .sort((a, b) => a.d.localeCompare(b.d) || a.lab.localeCompare(b.lab) || (a.family || '').localeCompare(b.family || '') || a.inst - b.inst || (a.cost === null) - (b.cost === null))
+    .map(r => ({ ...r, cost: roundCost(r.cost) }));
   const validated = serializePayload(payload, { home, aaFamilies });
   for (const message of warnings) warn(message);
   return { payload: validated, warnings: [...warnings], checks: { cacheSamples: cache.verified, cacheDuplicates: cache.duplicates, syntheticDropped: cache.synthetic, openCodeMigrationDuplicates: oc.duplicates, openCodeZeroUsageDropped: oc.zero, t3OverlapExcluded: t3.excluded, openCodeTurnsReconciled: t3.covered, t3MissingTelemetry: t3.absent, antigravityFiles: ag.files, antigravityCopiesCollapsed: ag.collapsed, antigravityUnreadable: ag.unreadable } };
@@ -822,6 +855,7 @@ export function serializePayload(p, options) {
     sessions: { count: p.sessions.count, byDay: p.sessions.byDay.map(r => Array.from(r)) },
     ...(p.coverage === undefined ? {} : { coverage: p.coverage.map(c => ({ code: c.code, source: c.source, modelIdx: c.modelIdx, count: c.count })) }),
     ...(p.turnCosts === undefined ? {} : { turnCosts: p.turnCosts.map(x => ({ aa: x.aa, effort: x.effort, turns: x.turns, costUsd: x.costUsd, medianUsd: x.medianUsd, first: x.first, last: x.last })) }),
+    ...(p.turnDays === undefined ? {} : { turnDays: p.turnDays.map(({ d, inst, lab, family, turns, cost, hasSubagents }) => ({ d, inst, lab, family, turns, cost, ...(hasSubagents ? { hasSubagents: true } : {}) })) }),
   };
   validatePayload(payload, options);
   return payload;
@@ -830,7 +864,7 @@ export function serializePayload(p, options) {
 // Strict allowlists also serve as a privacy barrier against accidentally adding raw fields.
 export function validatePayload(p, { home = os.homedir(), aaFamilies = null } = {}) {
   const keys = (obj, expected, label, optional = []) => requireThat(obj && typeof obj === 'object' && !Array.isArray(obj) && Object.keys(obj).every(k => [...expected, ...optional].includes(k)) && expected.every(k => Object.hasOwn(obj, k)), `${label}: invalid fields`);
-  keys(p, ['schema','generatedAt','tz','range','sources','instances','models','projects','days','hours','sessions'], 'Payload', ['coverage','turnCosts']);
+  keys(p, ['schema','generatedAt','tz','range','sources','instances','models','projects','days','hours','sessions'], 'Payload', ['coverage','turnCosts','turnDays']);
   requireThat(p.schema === 'aimf-usage/1' && typeof p.generatedAt === 'string' && !Number.isNaN(Date.parse(p.generatedAt)), 'Payload: invalid version/time');
   try { new Intl.DateTimeFormat('en', { timeZone: p.tz }).format(); } catch { fail('Payload: invalid timezone'); }
   const date = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0,10) === d;
@@ -886,6 +920,17 @@ export function validatePayload(p, { home = os.homedir(), aaFamilies = null } = 
       const key = `${c.code}:${c.source}:${c.modelIdx}`;
       requireThat(!seen.has(key), 'Coverage: duplicate note'); seen.add(key);
     }
+  }
+  if (p.turnDays !== undefined) {
+    requireThat(Array.isArray(p.turnDays), 'Turn days: expected array');
+    for (const r of p.turnDays) {
+      keys(r, ['d','inst','lab','family','turns','cost'], 'Turn days', ['hasSubagents']);
+      const route = isCount(r.inst) && r.inst < p.instances.length ? p.instances[r.inst] : null;
+      requireThat(route && route.billing !== 'api' && Object.hasOwn(TURN_LABS, route.driver) && TURN_LABS[route.driver] === r.lab &&
+        (r.hasSubagents === undefined || r.hasSubagents === true) && date(r.d) && isCount(r.turns) && r.turns > 0 &&
+        (r.family === null ? r.cost === null : safeAaFamily(r.family) && (!aaFamilies || aaFamilies.has(r.family)) && isCost(r.cost)), 'Turn days: invalid row');
+    }
+    unique(p.turnDays.map(turnDayKey), 'Turn days');
   }
   if (p.turnCosts !== undefined) {
     requireThat(Array.isArray(p.turnCosts), 'TurnCosts: expected array');

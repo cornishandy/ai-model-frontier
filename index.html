@@ -44,7 +44,7 @@
     --e-high: #1c5cab; --e-xhigh: #104281; --e-max: #0d366b; --e-none: #c3c2b7;
   }
   @media (prefers-color-scheme: dark) {
-    :root:where(:not([data-theme="light"]):not([data-theme="white"]):not([data-theme="sepia"]):not([data-theme="solarized-light"]):not([data-theme="latte"]):not([data-theme="gruvbox-light"]):not([data-theme="dawn"]):not([data-theme="colorblind"]):not([data-theme="contrast-light"]):not([data-theme="sage"]):not([data-theme="mint"]):not([data-theme="lavender"]):not([data-theme="lilac"])) {
+    :root:not([data-theme]) {
       color-scheme: dark;
       --page: #0d0d0d; --surface: #1a1a19; --ink: #ffffff; --ink-2: #c3c2b7; --muted: #898781;
       --grid: #2c2c2a; --axis: #383835; --border: rgba(255, 255, 255, 0.1); --hover: rgba(255, 255, 255, 0.06);
@@ -229,6 +229,24 @@
     --s1: #7fbbb3; --s2: #e69875; --s3: #a7c080; --s4: #dbbc7f; --s5: #d699b6; --s6: #83c092; --s7: #a988b0; --s8: #e67e80; --other: #6a7a7c;
     --e-minimal: #527171; --e-low: #608885; --e-medium: #70a39d; --e-default: #7fbbb3; --e-high: #96bdb1; --e-xhigh: #abc0af; --e-max: #bbc2ad; --e-none: #4f585e;
   }
+  :root[data-theme="harbor"] {
+    --page: #eaf3f6; --surface: #f4f9fb; --ink: #142f40; --ink-2: #355267; --muted: #516b78;
+    --axis: #98b4c0; --grid: #d7e6ec; --accent: #006e6c;
+    --s1: #006e6c; --s2: #b54221; --s3: #4958ac; --s4: #945800;
+    --s5: #ae3974; --s6: #3e7118; --s7: #743c9e; --s8: #08699d;
+    --e-minimal: #699ca8; --e-low: #358c98; --e-medium: #047d83; --e-default: #006e6c;
+    --e-high: #005f65; --e-xhigh: #004450; --e-max: #003040; --e-none: #829da6;
+  }
+  :root[data-theme="sounding"] {
+    color-scheme: dark;
+    --page: #0b1b28; --surface: #112533; --ink: #deeff5; --ink-2: #bdd6e2; --muted: #97b2c3;
+    --axis: #456378; --grid: #2b4353; --accent: #64d4c2;
+    --border: rgba(170,210,235,.15); --hover: rgba(170,210,235,.08); --other: #91aabd;
+    --s1: #64d4c2; --s2: #ffad83; --s3: #86baff; --s4: #f3d65a;
+    --s5: #f294b8; --s6: #acd975; --s7: #c3a1ff; --s8: #ff8686;
+    --e-minimal: #377a8e; --e-low: #479fa9; --e-medium: #56bfbc; --e-default: #64d4c2;
+    --e-high: #74dfcd; --e-xhigh: #93f0d9; --e-max: #d1ffee; --e-none: #698591;
+  }
   :root[data-theme="contrast-dark"] { /* High contrast (dark) */
     color-scheme: dark;
     --page: #000000; --surface: #000000; --ink: #ffffff; --ink-2: #e6e6e6; --muted: #b0b0b0;
@@ -294,6 +312,10 @@
     border-right: 1px solid var(--border); background: var(--surface);
     overflow-y: auto; padding: 14px 14px 40px; display: flex; flex-direction: column; gap: 16px;
   }
+  .sets-sticky { grid-template-columns: minmax(0, 1fr); position: sticky; top: -14px; z-index: 3; background: var(--surface); flex: none; display: grid; gap: 12px; padding-block: 14px 10px; border-bottom: 1px solid var(--border); }
+  aside { padding-top: 0; scroll-padding-top: var(--sets-height); }
+  @media (max-width: 860px) { .sets-sticky { top: 0; padding-top: 0; } }
+  @media (max-height: 540px) { .sets-sticky { max-height: 42dvh; overflow: auto; } }
   aside h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
   .side-section h2 { margin-bottom: 8px; }
   .section-toggle {
@@ -523,16 +545,27 @@
   #chart.tall { width: auto; max-width: 100%; margin: 0; }
   #opts:has(#shapeSeg [data-v="tall"][aria-pressed="false"]) #tallWrap { display: none; }
   #tallWrap input { width: 92px; vertical-align: middle; }
-  #opts .group[data-g="values"] { flex-wrap: wrap; }
-  #valueSeg { flex: none; flex-wrap: nowrap; }
+  #opts .group:is([data-g="values"], [data-g="changes"], [data-g="lines"], [data-g="theme"]) { flex-wrap: wrap; }
+  .inline-options { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+  #opts:has(#zoneSeg [data-v="top"][aria-pressed="false"]) #tierOptions,
+  #opts:has(#changeSeg [data-v="off"][aria-pressed="true"]) #changeFrontLabel,
+  #opts:has(#changeSeg [data-v="off"][aria-pressed="true"]):has(#valueSeg [data-v="off"][aria-pressed="true"]) #valueStyleLabel,
+  #opts:has(#lineSeg [data-v="off"][aria-pressed="true"]) #curve, #autoThemes[hidden] { display: none; }
+  #tierPct { width: 5em; border-radius: 5px; border: 1px solid var(--border); background: var(--surface); padding: 4px 6px; color: var(--ink); font: inherit; }
+  #rangeAlpha { width: 84px; }
+  #rangeOut { width: 3em; }
+  #rangeOut, #tierPct, #halfLabel { font-variant-numeric: tabular-nums; }
+  #valueSeg, #changeSeg { flex: none; flex-wrap: nowrap; }
   #valueFrontLabel { margin-right: 4px; }
-  #valueAsWrap { display: inline-flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+  #valueAsWrap, #changeAsWrap { display: inline-flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
   .val-as { display: none; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
-  #valueAsXLabel, #valueAsYLabel { flex-wrap: wrap; white-space: normal; max-width: 100%; }
+  .val-as label.inline { flex-wrap: wrap; white-space: normal; max-width: 100%; }
+  #opts:has(#changeSeg :is([data-v="x"], [data-v="both"])[aria-pressed="true"]) #changeAsXGroup,
+  #opts:has(#changeSeg :is([data-v="y"], [data-v="both"])[aria-pressed="true"]) #changeAsYGroup,
   #opts:has(#valueSeg :is([data-v="x"], [data-v="both"])[aria-pressed="true"]) #valueAsXGroup,
   #opts:has(#valueSeg :is([data-v="y"], [data-v="both"])[aria-pressed="true"]) #valueAsYGroup,
   #opts:has(#labelSeg [data-v="ladder"][aria-pressed="true"]) #valueAsYGroup { display: inline-flex; }
-  #valueAsWrap select { font: inherit; font-size: 12px; }
+  .val-as select { font: inherit; font-size: 12px; }
   .val-mix { display: inline-flex; align-items: center; gap: 4px 6px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); max-width: 100%; }
   .val-mix[hidden] { display: none; }
   .val-mix .mix-part { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
@@ -793,6 +826,12 @@
   #usageCard .u-status .u-link { background: none; border: 0; border-radius: 3px; padding: 2px 4px; margin: -2px 0; font: inherit; color: var(--accent); text-decoration: underline; }
   #usageCard .u-status .u-link:hover { background: var(--hover); }
   #usageHeatNote { margin-top: 4px; max-width: 860px; }
+  #turnStatWrap[hidden] { display: none; }
+  #weekFit :is(td, th) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #weekFit :is(td, th):first-child { position: sticky; left: 0; background: var(--surface); z-index: 1; }
+  #weekFit .fits { color: var(--accent); font-weight: 600; }
+  #weekFit small { display: block; font-size: 11.5px; color: var(--ink-2); }
+  #usageScenario, #weekNote { line-height: 1.5; text-wrap: pretty; }
   #usagePlanTable .u-why { display: block; color: var(--muted); font-size: 11.5px; white-space: normal; max-width: 260px; }
   .u-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; margin: 8px 0 6px; }
   .u-tile { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px 7px; min-width: 0; }
@@ -816,7 +855,7 @@
   #usagePlanTable select[data-f="plan"] { max-width: 165px; }
   #usagePlanTable select, #usagePlanTable input { padding: 3px 6px; }
   #usagePlanTable input[type="number"] { width: 72px; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
-  #usagePlanTable input[data-f="qty"], #usagePlanTable input[data-f="prevQty"] { width: 48px; }
+  #usagePlanTable input[data-f="nextQty"], #usagePlanTable input[data-f="qty"], #usagePlanTable input[data-f="prevQty"] { width: 48px; }
   #usagePlanTable input[data-f="since"] { width: 126px; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
   #usagePlanTable .u-chg { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 11.5px; color: var(--muted); }
   #usagePlanTable tfoot td { font-weight: 600; border-bottom: 0; }
@@ -1168,6 +1207,7 @@
 </header>
 
 <aside id="sidebar">
+  <div class="sets-sticky">
   <div class="sheet-head"><span id="sheetTitle">Models &amp; saved sets</span><button id="closeSheet" class="primary">Done</button></div>
   <section class="side-section" data-section="sets">
     <h2><button class="section-toggle" type="button" aria-expanded="true" aria-controls="sectionSets" title="Show or hide saved sets"><span class="tw" aria-hidden="true">▶</span><span>Saved sets</span><span class="section-summary"></span></button></h2>
@@ -1176,6 +1216,7 @@
     <div class="row" style="margin-top:6px">
       <button id="setSave" title="Save the current view as a new set">Save as…</button>
       <button id="setUpdate" title="Overwrite the selected saved set with the current view">Update</button>
+      <button id="syncBtn" title="Sync saved sets across devices through your private GitHub gist">Sync</button>
       <button id="setDelete" title="Delete the selected saved set">Delete</button>
     </div>
     <div class="row" style="margin-top:6px">
@@ -1186,11 +1227,11 @@
     <div class="row" style="margin-top:8px">
       <span class="note" id="syncStatus" style="flex:1;min-width:0"></span>
       <button id="tokenShare" hidden title="Send a link that lets another device (e.g. your phone) save to GitHub too">Send to phone</button>
-      <button id="syncBtn" title="Sync saved sets with your other devices through a private GitHub gist: downloads theirs and uploads this device's changes">Sync</button>
     </div>
     </div>
   </section>
 
+  </div>
   <section class="side-section" data-section="efforts">
     <h2><button class="section-toggle" type="button" aria-expanded="true" aria-controls="sectionEfforts" title="Show or hide reasoning effort levels"><span class="tw" aria-hidden="true">▶</span><span>Efforts shown</span><span class="section-summary"></span></button></h2>
     <div class="section-body" id="sectionEfforts">
@@ -1266,11 +1307,17 @@
           <button data-v="off" title="No good zone">Off</button>
           <button data-v="quadrant" title="Better than the middle (median) model shown on both axes: Artificial Analysis' 'most attractive quadrant'">Quadrant</button>
           <button data-v="near" title="Within a small margin (3 points on percentage benchmarks, otherwise 5%) of the best score you can get at that cost or less">Near frontier</button>
-          <button data-v="top" title="Scores within 10% of the best shown, whatever they cost; the cheapest of them gets a ring">Top tier</button>
+          <button data-v="top" title="Shade results within your chosen percentage of the best Y">Top tier</button>
           <button data-v="knee" title="The frontier’s knee on these scales: up to it gains come faster; past it, returns diminish.">Sweet spot</button>
           <button data-v="beats" title="Everything better than your pinned model on both axes; click a dot to pin it">Beats pinned</button>
           <button data-v="diagonal" title="Bands toward the corner that's better on both, on the chart's own scales (the diamond shape puts this straight up)">Diagonal</button>
-        </div></div>
+        </div>
+          <span class="inline-options" id="tierOptions">
+            <label class="inline">Within <input id="tierPct" type="number" min="0.5" step="0.5" max="100" inputmode="decimal" aria-label="Percent from best Y"> %</label>
+            <label class="inline"><input type="checkbox" id="tierHalf"> Halfway <span id="halfLabel"></span></label>
+            <label class="inline" title="Ring the point that does best on X among the top tier"><input type="checkbox" id="tierRing"> Ring best X</label>
+          </span>
+        </div>
         <div class="group" data-g="zoneStyle"><button type="button" class="glabel" title="How the good zone is drawn">Zone style</button><div class="seg" id="zoneStyleSeg"><button data-v="none" title="No fill or outline: only the zone's own guide lines, its label and the count">None</button><button data-v="tint" title="A soft fill with a thin edge">Tint</button><button data-v="hatch" title="Diagonal hatching: shows the grid and dots through it most clearly">Hatch</button><button data-v="outline" title="Dashed outline only, no fill">Outline</button><button data-v="gradient" title="A fill that deepens toward the better-on-both corner">Gradient</button></div>
           <div class="seg" id="zoneColorSeg" title="Colour of the good zone"><button data-v="theme" title="The theme's zone colour">Theme</button><button data-v="grey" title="Neutral grey">Grey</button><button data-v="model" title="The model's own colour: each pinned model's for Beats pinned, the sweet spot's for Sweet spot">Model</button></div></div>
       </div>
@@ -1286,9 +1333,18 @@
           <span id="valueAsWrap">
             <span class="val-as" id="valueAsXGroup"><label class="inline" id="valueAsXLabel" title="How each dot's X value is written: axis units, raw value, multiple (×), percent (%), difference (±), or mix &amp; match">X as <select id="valueAsX"><option value="auto">axis units</option><option value="value">value</option><option value="rel">× of 1.0</option><option value="vr">value (×)</option><option value="rv">× (value)</option><option value="pct">% of 1.0</option><option value="vp">value (%)</option><option value="pv">% (value)</option><option value="delta">± vs 1.0</option><option value="vd">value (±)</option><option value="dv">± (value)</option><option value="dp">± (%)</option><option value="pd">% (±)</option><option value="vdp">value (±, %)</option><option value="custom">Mix &amp; match…</option></select><select id="valueVsX" title="What ×, % and ± compare with: the X axis's 1.0, or the best value shown"><option value="axis">vs X's 1.0</option><option value="best">vs best shown</option></select></label><span class="val-mix" id="valueMixX" hidden><span class="mix-part"><span class="mix-lbl">Main</span><div class="seg mix-seg" data-axis="x" data-slot="main" role="group" aria-label="X value main parts"><button type="button" data-tok="v">value<span class="mix-ord"></span></button><button type="button" data-tok="d">±<span class="mix-ord"></span></button><button type="button" data-tok="p">%<span class="mix-ord"></span></button><button type="button" data-tok="r">×<span class="mix-ord"></span></button></div></span><button type="button" class="mix-swap" data-axis="x" title="Swap main and parentheses">⇄</button><span class="mix-part"><span class="mix-lbl">( )</span><div class="seg mix-seg" data-axis="x" data-slot="paren" role="group" aria-label="X value parts in parentheses"><button type="button" data-tok="v">value<span class="mix-ord"></span></button><button type="button" data-tok="d">±<span class="mix-ord"></span></button><button type="button" data-tok="p">%<span class="mix-ord"></span></button><button type="button" data-tok="r">×<span class="mix-ord"></span></button></div></span></span></span>
             <span class="val-as" id="valueAsYGroup"><label class="inline" id="valueAsYLabel" title="How each dot's Y value is written: axis units, raw value, multiple (×), percent (%), difference (±), or mix &amp; match">Y as <select id="valueAsY"><option value="auto">axis units</option><option value="value">value</option><option value="rel">× of 1.0</option><option value="vr">value (×)</option><option value="rv">× (value)</option><option value="pct">% of 1.0</option><option value="vp">value (%)</option><option value="pv">% (value)</option><option value="delta">± vs 1.0</option><option value="vd">value (±)</option><option value="dv">± (value)</option><option value="dp">± (%)</option><option value="pd">% (±)</option><option value="vdp">value (±, %)</option><option value="custom">Mix &amp; match…</option></select><select id="valueVsY" title="What ×, % and ± compare with: the Y axis's 1.0, or the best value shown"><option value="axis">vs Y's 1.0</option><option value="best">vs best shown</option></select></label><span class="val-mix" id="valueMixY" hidden><span class="mix-part"><span class="mix-lbl">Main</span><div class="seg mix-seg" data-axis="y" data-slot="main" role="group" aria-label="Y value main parts"><button type="button" data-tok="v">value<span class="mix-ord"></span></button><button type="button" data-tok="d">±<span class="mix-ord"></span></button><button type="button" data-tok="p">%<span class="mix-ord"></span></button><button type="button" data-tok="r">×<span class="mix-ord"></span></button></div></span><button type="button" class="mix-swap" data-axis="y" title="Swap main and parentheses">⇄</button><span class="mix-part"><span class="mix-lbl">( )</span><div class="seg mix-seg" data-axis="y" data-slot="paren" role="group" aria-label="Y value parts in parentheses"><button type="button" data-tok="v">value<span class="mix-ord"></span></button><button type="button" data-tok="d">±<span class="mix-ord"></span></button><button type="button" data-tok="p">%<span class="mix-ord"></span></button><button type="button" data-tok="r">×<span class="mix-ord"></span></button></div></span></span></span>
-          </span></div>
+          </span>
+          <label class="inline" id="valueStyleLabel">Style <select id="valueStyle" title="How values and changes appear on the plot"><option value="plain">Plain</option><option value="ticket">Tinted ticket</option><option value="flag">Signal flag</option></select></label>
+        </div>
+        <div class="group" data-g="changes"><button class="glabel" type="button" title="Higher effort minus the previous visible effort of the same model">Change</button>
+          <div class="seg" id="changeSeg" role="group" aria-label="Change between efforts"><button data-v="off">Off</button><button data-v="x">X</button><button data-v="y">Y</button><button data-v="both">Both</button></div>
+          <label class="inline" id="changeFrontLabel" title="Show changes ending on the frontier"><input type="checkbox" id="changeFront"> frontier only</label>
+        </div>
         <div class="group" data-g="mark"><button type="button" class="glabel" title="Mark one effort level on every model's line, to compare like with like">Mark</button><select id="markSel" title="Which effort level gets the mark on every model's line"></select><div class="seg" id="markStyleSeg"><button data-v="none" title="No mark">None</button><button data-v="hash" title="A short tick across the line">Hash</button><button data-v="ring" title="A ring around the dot">Ring</button><button data-v="square" title="A square around the dot">Square</button></div></div>
-        <div class="group" data-g="lines"><button type="button" class="glabel" title="The line through each model's effort levels, low to max">Lines</button><div class="seg" id="lineSeg"><button data-v="off" title="No lines: dots only">Off</button><button data-v="solid" title="Solid lines; older versions dashed">Solid</button><button data-v="dashed" title="Dashed lines; older versions dotted">Dashed</button><button data-v="dotted" title="Dotted lines; older versions thin dashes">Dotted</button></div></div>
+        <div class="group" data-g="lines"><button type="button" class="glabel" title="The line through each model's effort levels, low to max">Lines</button><div class="seg" id="lineSeg"><button data-v="off" title="No lines: dots only">Off</button><button data-v="solid" title="Solid lines; older versions dashed">Solid</button><button data-v="dashed" title="Dashed lines; older versions dotted">Dashed</button><button data-v="dotted" title="Dotted lines; older versions thin dashes">Dotted</button></div>
+          <select id="curve" aria-label="Connector shape"><option value="straight">Straight</option><option value="rise">Late rise</option><option value="glide">Early glide</option><option value="wave">Squiggle</option><option value="rocket">Rocket</option><option value="comet">Comet</option></select>
+          <label class="inline" title="Show all available reasoning efforts in the background. Zero hides them.">Full range <input type="range" id="rangeAlpha" min="0" max="50" step="1" aria-label="Full effort range opacity"><output id="rangeOut" for="rangeAlpha"></output></label>
+        </div>
       </div>
     </section>
     <section class="opt-sec" data-sec="focus">
@@ -1311,9 +1367,10 @@
           <span id="dualWrap" hidden><button type="button" class="glabel" id="dualLabel" title="How the Lab or Effort color is shown alongside the value color">Lab</button><div class="seg" id="dualSeg"><button data-v="off" title="Value colors only">Off</button><button data-v="lines" title="Lines and model names in lab colors; dots keep the value colors">Lines</button><button data-v="ring" title="Each dot gets a ring in its lab or effort color around the value-colored center">Ring</button><button data-v="field" title="Dots in lab or effort colors over a soft value-colored background">Field</button><button data-v="split" title="Left half of each dot in its lab or effort color, right half in its value color">Split</button></div></span></div>
         <div class="group" data-g="theme"><span class="glabel" title="Colors of the whole page">Theme</span><select id="themeSel" title="Page colors: Auto follows your device's light or dark setting">
           <option value="system">Auto (match device)</option>
-          <optgroup label="Light"><option value="light">Paper</option><option value="white">White</option><option value="sepia">Sepia</option><option value="solarized-light">Solarized Light</option><option value="latte">Catppuccin Latte</option><option value="gruvbox-light">Gruvbox Light</option><option value="dawn">Rosé Pine Dawn</option><option value="sage">Sage</option><option value="mint">Mint</option><option value="lavender">Lavender</option><option value="lilac">Lilac</option><option value="colorblind">Colorblind-safe (light)</option><option value="contrast-light">High contrast (light)</option></optgroup>
-          <optgroup label="Dark"><option value="dark">Graphite</option><option value="midnight">Midnight</option><option value="black">Black</option><option value="solarized-dark">Solarized Dark</option><option value="nord">Nord</option><option value="dracula">Dracula</option><option value="gruvbox-dark">Gruvbox Dark</option><option value="mocha">Catppuccin Mocha</option><option value="tokyo">Tokyo Night</option><option value="onedark">One Dark</option><option value="rosepine">Rosé Pine</option><option value="monokai">Monokai</option><option value="everforest">Everforest</option><option value="contrast-dark">High contrast (dark)</option></optgroup>
-        </select></div>
+          <optgroup label="Light"><option value="light">Paper</option><option value="harbor">Harbor</option><option value="white">White</option><option value="sepia">Sepia</option><option value="solarized-light">Solarized Light</option><option value="latte">Catppuccin Latte</option><option value="gruvbox-light">Gruvbox Light</option><option value="dawn">Rosé Pine Dawn</option><option value="sage">Sage</option><option value="mint">Mint</option><option value="lavender">Lavender</option><option value="lilac">Lilac</option><option value="colorblind">Colorblind-safe (light)</option><option value="contrast-light">High contrast (light)</option></optgroup>
+          <optgroup label="Dark"><option value="dark">Graphite</option><option value="sounding">Sounding</option><option value="midnight">Midnight</option><option value="black">Black</option><option value="solarized-dark">Solarized Dark</option><option value="nord">Nord</option><option value="dracula">Dracula</option><option value="gruvbox-dark">Gruvbox Dark</option><option value="mocha">Catppuccin Mocha</option><option value="tokyo">Tokyo Night</option><option value="onedark">One Dark</option><option value="rosepine">Rosé Pine</option><option value="monokai">Monokai</option><option value="everforest">Everforest</option><option value="contrast-dark">High contrast (dark)</option></optgroup>
+        </select>
+        <span class="inline-options" id="autoThemes"><label class="inline">Light <select id="autoLight"></select></label><label class="inline">Dark <select id="autoDark"></select></label></span></div>
         <div class="group" data-g="grid"><button type="button" class="glabel" title="Background grid lines at each axis tick">Grid</button><div class="seg" id="gridSeg"><button data-v="normal" title="Grid lines at full strength">Normal</button><button data-v="faint" title="Lighter grid lines">Faint</button><button data-v="off" title="No grid lines">Off</button></div></div>
         <div class="group" data-g="axisText"><button type="button" class="glabel" title="Tick values and axis titles">Axis text</button><div class="seg" id="axisSeg"><button data-v="normal" title="Axis text at full strength">Normal</button><button data-v="faint" title="Lighter axis text, so the data stands out">Faint</button></div></div>
         <div class="group" data-g="glow"><button type="button" class="glabel" title="A soft glow around the dots and lines, in each model's color">Glow</button><div class="seg" id="glowSeg" title="A soft glow around the dots and lines, in each model's color"><button data-v="off" title="No glow">Off</button><button data-v="on" title="Glow on; strongest on dark themes">On</button></div></div>
@@ -1347,6 +1404,9 @@
             <button type="button" data-cost="t3CostPerTurn" aria-pressed="false" title="Real-world T3 Code turn cost (all users, Priors — same cost basis as mypriors.com)">T3 Code</button>
             <button type="button" data-cost="myUsageCostPerTurn" aria-pressed="false" title="Your own T3 Code turn cost (decrypted locally from your private usage gist)">Your T3</button>
           </div>
+          <label id="turnStatWrap" class="inline" hidden>Per turn
+            <select id="turnStat"><option value="mean">Mean</option><option value="median">Median</option></select>
+          </label>
         </div>
       </div>
       <div class="sub-price-right">
@@ -1521,6 +1581,15 @@
       <div class="note" id="usageAsNote" style="margin-top:6px"></div>
       <h4>Your plans <span class="note" style="font-weight:400">· what each provider's fee bought this month</span></h4>
       <div class="tbl"><table class="data" id="usagePlanTable"></table></div>
+      <p class="note" id="usageScenario"></p>
+      <h4>Which plan would fit?
+        <span class="inline-options">
+          <select id="weekLab" aria-label="Weekly plan comparison"><option value="all">All labs</option><option value="anthropic">Claude</option><option value="openai">OpenAI</option><option value="google">Google</option><option value="xai">Grok</option></select>
+          <select id="weekSource" aria-label="Weekly usage source"><option value="turns">T3 turns</option><option value="scan">Request scan</option></select>
+        </span>
+      </h4>
+      <div class="tbl" tabindex="0" role="region" aria-label="Weekly plan fit"><table class="data" id="weekFit"></table></div>
+      <p class="note" id="weekNote"></p>
       <h4>When you work <span class="group"><span class="seg" id="usageHeatSeg"><button data-v="requests" title="Requests in each hour of the week">Requests</button><button data-v="cost" title="API-equivalent cost in each hour of the week">API $</button></span></span></h4>
       <svg id="usageHeat" role="img"></svg>
       <div class="note" id="usageHeatNote" hidden>Activity counts model requests, plus turns for providers where T3 Code reports turns instead of API calls, so it isn't a request count (see Method &amp; caveats).</div>
@@ -1764,19 +1833,23 @@
     const spec = parseValueForm(form);
     return !!spec && spec.main.concat(spec.paren).some((t) => t !== 'v');
   };
+  const tierLabel = n => +n.toFixed(2) + '%';
   const fmtTimes = (v) => Number.isFinite(v) ? minus(v >= 10 ? String(Math.round(v)) : v.toFixed(2)) + '×' : '—';
   const fmtPctOf = (r) => {
     if (!Number.isFinite(r)) return '—';
     const p = dust(r * 100), a = Math.abs(p);
-    const s = a >= 10 ? String(Math.round(p)) : a >= 1 ? p.toFixed(1).replace(/\.0$/, '') : a >= 0.01 ? String(+p.toPrecision(2)) : '0';
+    const s = a >= 10 ? String(Math.round(p)) : a >= 1 ? p.toFixed(1).replace(/\.0$/, '') : String(+p.toPrecision(2));
     return minus(s) + '%';
   };
   function fmtDiff(T, d) {
     if (!Number.isFinite(d)) return '—';
     d = dust(d);
     const sign = d > 0 ? '+' : d < 0 ? '−' : '±', a = Math.abs(d);
-    return sign + (T.frac ? (a === 0 ? '0' : a * 100 >= 10 ? (a * 100).toFixed(0) : (a * 100).toFixed(1)) + ' pts'
-      : T.fmt === one ? (a === 0 ? '0' : a >= 10 ? a.toFixed(0) : a.toFixed(1)) : T.fmt(a));
+    if (T.frac || T.fmt === one) {
+      const n = T.frac ? a * 100 : a;
+      return sign + (n < 0.1 ? +n.toPrecision(2) : n.toFixed(n >= 10 ? 0 : 1)) + (T.frac ? ' pts' : '');
+    }
+    return sign + (T.fmt === elo && a < 1 ? +a.toPrecision(2) : T.fmt(a));
   }
   function axisValue(p, axis, T, form = S[axis === 'x' ? 'valueAsX' : 'valueAsY']) {
     if (!form || form === 'auto') return valFmt(T, p[axis + 'v']);
@@ -1790,8 +1863,27 @@
       p: base > 0 ? fmtPctOf(v / base) : '—',
       d: Number.isFinite(base) ? fmtDiff(raw, v - base) : '—',
     };
+    return mixText(spec, parts);
+  }
+  function mixText(spec, parts) {
     const mainStr = spec.main.map((t) => parts[t]).join(', ');
     return spec.paren.length ? `${mainStr} (${spec.paren.map((t) => parts[t]).join(', ')})` : mainStr;
+  }
+  function changeValue(a, b, axis, T, form) {
+    const raw = T.raw || T, key = axis === 'x' ? 'rawX' : 'rawY';
+    const from = a[key], to = b[key], diff = dust(to - from);
+    if (form === 'auto' && T.ref) {
+      const d = dust(diff / T.ref.value);
+      if (d && Math.abs(d) < 0.01) return (d > 0 ? '+' : '−') + +Math.abs(d).toPrecision(3) + '×';
+      return (d > 0 ? '+' : '') + fmtTimes(d);
+    }
+    const delta = fmtDiff(raw, diff), spec = parseValueForm(form);
+    if (!spec) return delta;
+    return mixText(spec, {
+      v: `${valFmt(raw, from)}→${valFmt(raw, to)}`, d: delta,
+      r: from > 0 ? fmtTimes(to / from) : '—',
+      p: from ? (diff > 0 ? '+' : '') + fmtPctOf(diff / Math.abs(from)) : '—',
+    });
   }
   // "Sep 27" this year, "Dec 2025" before it; full: "Sep 27, 2026"
   const fmtDay = (d, full) => new Date(d + 'T12:00:00').toLocaleDateString(undefined, full ? { year: 'numeric', month: 'short', day: 'numeric' }
@@ -1873,7 +1965,7 @@
     // tokens & speed
     tokensPerTask: { label: 'Output tokens per task', long: 'Output tokens (reasoning + answer) per Intelligence Index task', fmt: compact, better: 'low', scale: 'log' },
     outputTokens: { label: 'Tokens used for Intelligence Index', long: 'Output tokens used to run the Intelligence Index', fmt: compact, better: 'low', scale: 'log' },
-    outputSpeed: { label: 'Output speed', long: 'Output speed (tokens per second)', fmt: (v) => Math.round(v) + ' t/s', better: 'high', scale: 'log' },
+    outputSpeed: { label: 'Output speed', long: 'Output speed (tokens per second)', fmt: (v) => (Math.abs(v) < 1 ? +v.toPrecision(2) : Math.round(v)) + ' t/s', better: 'high', scale: 'log' },
     ttft: { label: 'Time to first answer token', long: 'Time to first answer token (seconds)', fmt: secs, better: 'low', scale: 'log' },
     e2eMean: { label: 'End-to-end time (mean of single requests)', long: 'End-to-end time (mean of single requests)', fmt: secs, better: 'low', scale: 'log' },
     timePerTask: { label: 'Time per index task', long: 'Average time per Intelligence Index task (seconds)', fmt: secs, better: 'low', scale: 'log' },
@@ -1937,7 +2029,7 @@
     openness: 'How open a model is: availability (weights, licence) and transparency about training data and methods, scored out of 18 and rescaled to 0–100.',
     costPerTask: 'What one Intelligence Index task costs on average: each evaluation\'s cost per task (input, cached, reasoning and answer tokens at list prices), weighted like the index.',
     t3CostPerTurn: 'API-equivalent cost of an average turn in real T3 Code coding sessions across users, by reasoning effort (fresh, cached, cache-write and output tokens at list prices), from Priors / T3 Code telemetry.',
-    myUsageCostPerTurn: 'API-equivalent cost of an average turn in your own T3 Code sessions, by model and reasoning effort. Decrypted locally in your browser from your private usage gist; never stored on the site.',
+    myUsageCostPerTurn: 'API-equivalent cost per priced T3 turn, grouped by model and effort. Mean includes expensive outliers. Median shows a typical turn. Hover for both, dates and sample size.',
     tasksPerDollar: 'How many Intelligence Index tasks one dollar buys at list prices: the reciprocal of cost per task, so cheap models stand out at the top.',
     pointsPerDollar: 'Index points per dollar of task cost: a rough bang-for-the-buck figure (a 50-point model at $1 a task scores 50; the same score at $0.10 scores 500). Favours cheap models heavily.',
     planCost: 'The cost per task at API list prices, times what one plan\'s tokens really cost as a share of those prices (its fee ÷ the tokens it allows a month, measured by Real API Pricing at a standard mix of 97% cache reads, 2.5% fresh input and 0.5% output). Each lab uses the median of its plans with data unless you pick one under "Subscription math". The same share applies at every effort. Models with no plan data aren\'t drawn on this axis; the note above the chart names them.',
@@ -2012,6 +2104,7 @@
       delete m.myUsageCostPerTurn;
       delete m.myUsageTurns;
       delete m.myUsageMedianTurn;
+      delete m.myUsageMeanTurn;
       delete m.myUsageRange;
     }
     const list = Array.isArray(usageTurnCostsPayload?.turnCosts) ? usageTurnCostsPayload.turnCosts : null;
@@ -2040,7 +2133,9 @@
         if (ms?.length === 1) target = ms[0];
       }
       if (!target) continue;
-      target.myUsageCostPerTurn = tc.costUsd / tc.turns;
+      if (tc.effort === 'default' && target.myUsageTurns) continue;
+      target.myUsageMeanTurn = tc.costUsd / tc.turns;
+      target.myUsageCostPerTurn = S.turnStat === 'median' ? tc.medianUsd : target.myUsageMeanTurn;
       target.myUsageTurns = tc.turns;
       target.myUsageMedianTurn = tc.medianUsd;
       if (typeof tc.first === 'string' && typeof tc.last === 'string') target.myUsageRange = [tc.first, tc.last];
@@ -2146,8 +2241,10 @@
   const KNOWN_EFFORTS = new Set(EFFORTS);
   const EFFORT_LABEL = { 'non-reasoning': 'Non-reasoning', minimal: 'Minimal', low: 'Low', medium: 'Medium', default: 'Default', high: 'High', xhigh: 'XHigh', max: 'Max' };
   const EFFORT_SHORT = { 'non-reasoning': 'N', minimal: 'MN', low: 'L', medium: 'M', default: 'D', high: 'H', xhigh: 'X', max: 'MX' };
-  const EFFORT_LEVEL = { 'non-reasoning': 0, minimal: 10, low: 20, medium: 30, default: 35, high: 40, xhigh: 50, max: 60 };
+  const EFFORT_LEVEL = { persistent: 70, 'non-reasoning': 0, minimal: 10, low: 20, medium: 30, default: 35, high: 40, xhigh: 50, max: 60 };
   const EFFORT_VAR = { 'non-reasoning': '--e-none', minimal: '--e-minimal', low: '--e-low', medium: '--e-medium', default: '--e-default', high: '--e-high', xhigh: '--e-xhigh', max: '--e-max' };
+  const effortRank = m => Object.hasOwn(EFFORT_LEVEL, m.effort) && EFFORT_LEVEL[m.effort] !== 35 ? EFFORT_LEVEL[m.effort] : m.effortLevel ?? 35;
+  const byEffort = (a, b) => effortRank(a.m) - effortRank(b.m) || a.m.effort.localeCompare(b.m.effort) || a.m.id.localeCompare(b.m.id);
   function ensureEffort(e) {
     if (!e || EFFORTS.includes(e)) return;
     EFFORTS.push(e);
@@ -2853,7 +2950,7 @@
   let base = (() => { try { return JSON.parse(readKey(BASE_KEY)); } catch { return null; } })();
   let syncing = false, lastSyncOk = null;
   const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-  const FALLBACK_EFFORTS = new Set(['non-reasoning', 'minimal', 'low', 'medium', 'default', 'high', 'xhigh', 'max']);
+  const FALLBACK_EFFORTS = new Set([...EFFORTS, 'persistent']);
   const FALLBACK_SCHEMA = {
     selected: { t: 'idArray' }, efforts: { t: 'effortArray' }, pinned: { t: 'idArray' },
     x: { t: 'metricKey' }, y: { t: 'metricKey' },
@@ -2875,6 +2972,16 @@
     customWeights: { t: 'weightMap', min: 0, max: 100 }, customCover: { t: 'num', min: 0, max: 1 },
     rowLayout: { t: 'enum', v: ['grouped', 'bars'] }, rowMetric: { t: 'metricKeyOrAxis' },
     rowScale: { t: 'enum', v: ['linear', 'log'] }, lineStyle: { t: 'enum', v: ['off', 'solid', 'dashed', 'dotted'] },
+    changeLabels: { t: 'enum', v: ['off', 'x', 'y', 'both'] },
+    changeFront: { t: 'bool' },
+    changeAsX: { t: 'valueForm' },
+    changeAsY: { t: 'valueForm' },
+    valueStyle: { t: 'enum', v: ['plain', 'ticket', 'flag'] },
+    curve: { t: 'enum', v: ['straight', 'rise', 'glide', 'wave', 'rocket', 'comet'] },
+    rangeAlpha: { t: 'num', min: 0, max: 50 },
+    tierPct: { t: 'num', min: 0.5, max: 100 },
+    tierHalf: { t: 'bool' },
+    tierRing: { t: 'bool' },
     valueLabels: { t: 'enum', v: ['off', 'x', 'y', 'both'] }, valueFront: { t: 'bool' },
     shortEffort: { t: 'bool' }, shortEffortTouched: { t: 'bool' }, extWithFamily: { t: 'enum', v: ['auto', 'on', 'off'] },
     xRel: { t: 'refString' }, yRel: { t: 'refString' },
@@ -3124,6 +3231,8 @@
     zone: 'off', zoneStyle: 'tint', shape: 'standard', leadBy: 'model', menuSort: 'date', activeOnly: true,
     focus: 'off', halo: 'thin', rowMetric: 'myIndex', rowScale: 'linear', rowLayout: 'grouped', minGrade: 'any', plan: 'Claude Pro', planPrice: 20,
     basis: 'aa', basisFill: true, customWeights: {}, customCover: 0.75, fitterOpts: DEFAULT_FITTER, planView: 'scatter', planScope: 'chart', planHideLabs: [], planHideEfforts: [], planMineOnly: false, planSort: { key: 'tasks', dir: -1 },
+    autoLight: 'light', autoDark: 'dark', turnStat: 'mean',
+    changeLabels: 'off', changeFront: false, changeAsX: 'auto', changeAsY: 'auto', valueStyle: 'plain', curve: 'straight', rangeAlpha: 0, tierPct: 10, tierHalf: false, tierRing: true,
     lineStyle: 'solid', valueLabels: 'off', valueFront: false, shortEffort: false, shortEffortTouched: false, extWithFamily: 'auto', xRel: 'off', yRel: 'off', ramp: 'viridis', dual: 'ring', idColor: 'lab', wide: false,
     subPlans: {}, autoPts: {}, nameAt: 'end', tallRatio: 2, smallCaps: false, smallCapsOff: false, smallCapsAuto: false, valueVsX: 'axis', valueVsY: 'axis', valueAsX: 'auto', valueAsY: 'auto', autoBest: false, autoBestPct: 5, autoBase: false, autoBasePts: 3,
     guideAxes: 'both', guideBox: 'tint', guideBoxColor: 'model', zoneColor: 'theme',
@@ -3193,7 +3302,7 @@
   // "No mark" used to be markEffort 'none' (older saved views, sets and links); it's now the mark style, and the effort stays
   // a real one. ?lineStyle=off turns the lines off. Anything unknown falls back to the default.
   const VALUE_FORMS = VALUE_FORM_PRESETS;
-  const lastMix = { x: 'mix:v|d,p', y: 'mix:v|d,p' };
+  const lastMix = { valueAsX: 'mix:v|d,p', valueAsY: 'mix:v|d,p', changeAsX: 'mix:d|p', changeAsY: 'mix:d|p' };
   function fixMarks() {
     if (!['top', 'low', 'medium', 'high', 'xhigh', 'max'].includes(S.ladderAt)) S.ladderAt = 'top';
     if (S.colorBy === 'open' || !['lab', 'effort', 'x', 'y', 'both'].includes(S.colorBy)) S.colorBy = 'lab';
@@ -3215,14 +3324,18 @@
     if (!['standard', 'tall', 'diamond'].includes(S.shape)) S.shape = DEFAULT_STATE.shape;
     if (!['end', 'maxX'].includes(S.nameAt)) S.nameAt = 'end';
     const num = (v, d, lo, hi) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+    for (const k of ['changeLabels', 'valueStyle', 'curve']) if (!FALLBACK_SCHEMA[k].v.includes(S[k])) S[k] = DEFAULT_STATE[k];
+    for (const k of ['tierRing', 'tierHalf', 'changeFront']) if (typeof S[k] !== 'boolean') S[k] = DEFAULT_STATE[k];
+    S.rangeAlpha = num(S.rangeAlpha, 0, 0, 50);
+    S.tierPct = num(S.tierPct, 10, 0.5, 100);
     S.tallRatio = num(S.tallRatio, DEFAULT_STATE.tallRatio, 1.2, 3);
     S.subPlans = Object.fromEntries(Object.entries(S.subPlans && typeof S.subPlans === 'object' ? S.subPlans : {}).filter(([lab, v]) => ['openai', 'anthropic', 'google', 'xai'].includes(lab) && typeof v === 'string' && (v === 'median' || (window.PLAN_SHARES?.plans?.[v]?.[1] === lab))));
     S.autoBestPct = num(S.autoBestPct, DEFAULT_STATE.autoBestPct, 0, 100); S.autoBasePts = num(S.autoBasePts, DEFAULT_STATE.autoBasePts, 0, 1e9);
     S.autoPts = Object.fromEntries(Object.entries(S.autoPts && typeof S.autoPts === 'object' ? S.autoPts : {}).filter(([k, v]) => typeof k === 'string' && Number.isFinite(v) && v >= 0 && v <= 1e9));
     S.autoBest = S.autoBest === true; S.autoBase = S.autoBase === true;
-    for (const k of ['valueAsX', 'valueAsY']) {
+    for (const k of ['valueAsX', 'valueAsY', 'changeAsX', 'changeAsY']) {
       if (!isValidValueForm(S[k])) S[k] = 'auto';
-      if (isMixForm(S[k])) lastMix[k === 'valueAsX' ? 'x' : 'y'] = S[k];
+      if (isMixForm(S[k])) lastMix[k] = S[k];
     }
     for (const k of ['valueVsX', 'valueVsY']) if (!['axis', 'best'].includes(S[k])) S[k] = 'axis';
     S.smallCaps = !!S.smallCaps; S.smallCapsOff = !!S.smallCapsOff; S.smallCapsAuto = !!S.smallCapsAuto;
@@ -3310,6 +3423,47 @@
   const lineW = (look) => look === 'thin' ? 1.25 : 2;
   const lineLook = (older) => { const s = S.connect && Object.hasOwn(OLDER_LOOK, S.lineStyle) ? S.lineStyle : 'solid'; return older ? OLDER_LOOK[s] : s; };
   const swatchDash = (look) => Object.hasOwn(SWATCH_DASH, look) && SWATCH_DASH[look] ? `stroke-dasharray="${SWATCH_DASH[look]}" stroke-linecap="round"` : '';
+
+  // Geometry is always directed from the lower to the higher effort, even
+  // when either axis folds back. A wave shrinks to fit very short segments.
+  function connectorPath(a, b, shape) {
+    const dx = b.px - a.px, dy = b.py - a.py, len = Math.hypot(dx, dy);
+    const start = `M${a.px},${a.py}`, end = `${b.px},${b.py}`;
+    if (shape === 'wave' && len > 10) {
+      const n = Math.min(32, 2 * Math.max(1, Math.round(len / 32))), amp = Math.min(6, len / n * .36);
+      let d = start;
+      for (let i = 0; i < n; i++) {
+        const t = (i + .5) / n, h = (i % 2 ? -amp : amp) / len;
+        d += ` Q${a.px + dx*t - dy*h},${a.py + dy*t + dx*h} ${a.px + dx*(i+1)/n},${a.py + dy*(i+1)/n}`;
+      }
+      return d;
+    }
+    if (shape === 'rise' || shape === 'rocket') return `${start} Q${b.px},${a.py} ${end}`;
+    if (shape === 'glide') return `${start} Q${a.px},${b.py} ${end}`;
+    return `${start} L${end}`;
+  }
+  function drawConnector(layer, a, b, shape, attrs, glow) {
+    const path = svgEl('path', { d: connectorPath(a, b, shape), fill: 'none', 'stroke-linecap': 'round', ...attrs });
+    layer.append(path);
+    if (glow) {
+      const copy = path.cloneNode();
+      for (const a of ['class', 'data-from', 'data-to']) copy.removeAttribute(a);
+      copy.setAttribute('stroke-width', 6);
+      glow.append(copy);
+    }
+    if (shape === 'comet' || shape === 'rocket') {
+      const len = path.getTotalLength();
+      if (len > 24) {
+        const tip = path.getPointAtLength(len - 7), tail = path.getPointAtLength(shape === 'rocket' ? len - 15 : 3);
+        const angle = Math.atan2(tip.y - tail.y, tip.x - tail.x) * 180 / Math.PI;
+        const rocket = shape === 'rocket', d = rocket ? 'M-7 -3.5 L0 0 L-7 3.5' : `M${10-len} 0 Q-10 -1 -1 -3.6 L0 3.6 Q-10 1 ${10-len} 0`;
+        layer.append(svgEl('path', { 'data-fam': a.m.family, transform: `translate(${tip.x},${tip.y}) rotate(${angle})`, d,
+          stroke: attrs.stroke, 'stroke-width': rocket ? 1.8 : 0, 'stroke-opacity': attrs['stroke-opacity'], 'stroke-linejoin': 'round',
+          fill: rocket ? 'none' : attrs.stroke, 'fill-opacity': attrs['stroke-opacity'] * .58 }));
+      }
+    }
+    return path;
+  }
 
   // ---------- color by value ----------
   // Dots colored by where they sit on an axis, on that axis' own scale (log, √, logit), so equal color steps are equal
@@ -3562,6 +3716,9 @@
     return { ...metric, label: `${metric.label} (× ${word})`, long: `${metric.long} (× ${word})`, fmt: ratio, frac: false, raw: metric, ref: { ...ref, key } };
   }
 
+  // Include the exact percentage boundary despite rounding (e.g. 0.8 − 0.08 > 0.72).
+  const withinMargin = (value, best, margin) => Math.abs(value - best) <= margin + 4 * Number.EPSILON * Math.abs(best);
+
   // ---------- good zones ----------
   // Ways to read "good" off a cost-vs-performance chart, drawn as a shaded region in the plot's own coordinates (so they
   // follow the axis scales and the diamond shape). Returns the legend text, or a note when the zone can't be drawn.
@@ -3638,15 +3795,23 @@
       tag = 'Near the frontier';
       legend = `Good zone: within ${dt} of the best score at that ${xLow ? 'cost or less' : 'X or better'} · ${count(inZone)}`;
     } else if (S.zone === 'top') {
-      const ys = points.map((p) => p.yv), best = yLow ? Math.min(...ys) : Math.max(...ys), m = Math.abs(best) * 0.1;
+      const ys = points.map((p) => p.yv), best = yLow ? Math.min(...ys) : Math.max(...ys), m = Math.abs(best) * (S.tierPct / 100);
       const thr = yLow ? best + m : best - m, vy = yAt(thr);
       poly([[xWorse, vy], [xBest, vy], [xBest, yBest], [xWorse, yBest]]);
       if (none) guide([xWorse, vy], [xBest, vy]);
-      inZone = points.filter((p) => atLeast(p.yv, thr, yLow));
-      const pick = inZone.slice().sort((a, b) => xLow ? a.xv - b.xv : b.xv - a.xv)[0];
-      layer.append(svgEl('circle', { cx: pick.px, cy: pick.py, r: 12, fill: 'none', stroke: color, 'stroke-width': 2.5 }));
-      tag = 'Top tier';
-      legend = `Good zone: within 10% of the best score (${Y.fmt(thr)} or ${yLow ? 'less' : 'more'}) · ${count(inZone)} · ${xLow ? 'cheapest' : 'best on X'}: ${pick.m.label} (ringed)`;
+      inZone = points.filter((p) => withinMargin(p.yv, best, m));
+      const pick = S.tierRing && inZone.slice().sort((a, b) => xLow ? a.xv - b.xv : b.xv - a.xv)[0];
+      if (pick) layer.append(svgEl('circle', { class: 'tier-winner', cx: pick.px, cy: pick.py, r: 12, fill: 'none', stroke: color, 'stroke-width': 2.5 }));
+      const half = (best + thr) / 2;
+      if (S.tierHalf && m) {
+        const y = yAt(half);
+        guide([xWorse, y], [xBest, y]);
+        layer.lastChild.setAttribute('class', 'tier-half');
+      }
+      tag = `Within ${tierLabel(S.tierPct)} of best`;
+      legend = `Within ${tierLabel(S.tierPct)} of best Y (${Y.fmt(thr)} or ${yLow ? 'less' : 'more'}) · ${count(inZone)}`
+        + (S.tierHalf && m ? ` · Dashed at ${tierLabel(S.tierPct / 2)} (${Y.fmt(half)})` : '')
+        + (pick ? ` · Best X in tier · ${pick.m.label} (ringed)` : '');
     } else if (S.zone === 'knee') {
       // the frontier's knee: the frontier model furthest out from the straight line joining its two ends
       const knee = z.knee;
@@ -3696,6 +3861,7 @@
   }
 
   // ---------- sidebar ----------
+  new ResizeObserver(([entry]) => $('sidebar').style.setProperty('--sets-height', `${entry.target.offsetHeight}px`)).observe(document.querySelector('.sets-sticky'));
   const SIDE_KEY = 'aa-charts:side-sections';
   const sideSections = load(SIDE_KEY, {});
   function sideSummary(key, value) {
@@ -3877,7 +4043,7 @@
   // ---------- saved sets ----------
   const safeAutoBasePts = () => (S.y === 'myUsageCostPerTurn' || (subLensActive() && subAxisKey(S.y))) && !Object.hasOwn(S.autoPts, S.y) ? DEFAULT_STATE.autoBasePts : S.autoBasePts;
   function snapshot() {
-    return { selected: [...S.selected], efforts: [...S.efforts], pinned: [...S.pinned], x: S.x, y: S.y, price: S.price, xScale: S.xScale, yScale: S.yScale, pareto: S.pareto, frontStyle: S.frontStyle, fullFrontier: S.fullFrontier, guides: S.guides, labels: S.labels, ladderAt: S.ladderAt, colorBy: S.colorBy, idColor: S.idColor, dual: S.dual, connect: S.connect, markEffort: S.markEffort, markStyle: S.markStyle, grid: S.grid, axisText: S.axisText, glow: S.glow, hideOlder: S.hideOlder, zone: S.zone, zoneStyle: S.zoneStyle, shape: S.shape, focus: S.focus, basis: S.basis, basisFill: S.basisFill, customWeights: knownMixWeights(S.customWeights), customCover: S.customCover, rowLayout: S.rowLayout, rowMetric: S.rowMetric, rowScale: S.rowScale, lineStyle: S.lineStyle, valueLabels: S.valueLabels, valueFront: S.valueFront, shortEffort: S.shortEffort, shortEffortTouched: S.shortEffortTouched, extWithFamily: S.extWithFamily, xRel: S.xRel, yRel: S.yRel, ramp: S.ramp, guideAxes: S.guideAxes, guideBox: S.guideBox, guideBoxColor: S.guideBoxColor, zoneColor: S.zoneColor, nameAt: S.nameAt, tallRatio: S.tallRatio, valueAsX: S.valueAsX, valueAsY: S.valueAsY, valueVsX: S.valueVsX, valueVsY: S.valueVsY, smallCaps: S.smallCaps, smallCapsOff: S.smallCapsOff, smallCapsAuto: S.smallCapsAuto, subPlans: S.subPlans, autoPts: S.autoPts, autoBest: S.autoBest, autoBestPct: S.autoBestPct, autoBase: S.autoBase, autoBasePts: safeAutoBasePts() };
+    return { selected: [...S.selected], efforts: [...S.efforts], pinned: [...S.pinned], x: S.x, y: S.y, price: S.price, xScale: S.xScale, yScale: S.yScale, pareto: S.pareto, frontStyle: S.frontStyle, fullFrontier: S.fullFrontier, guides: S.guides, labels: S.labels, ladderAt: S.ladderAt, colorBy: S.colorBy, idColor: S.idColor, dual: S.dual, connect: S.connect, markEffort: S.markEffort, markStyle: S.markStyle, grid: S.grid, axisText: S.axisText, glow: S.glow, hideOlder: S.hideOlder, zone: S.zone, zoneStyle: S.zoneStyle, shape: S.shape, focus: S.focus, basis: S.basis, basisFill: S.basisFill, customWeights: knownMixWeights(S.customWeights), customCover: S.customCover, rowLayout: S.rowLayout, rowMetric: S.rowMetric, rowScale: S.rowScale, lineStyle: S.lineStyle, valueLabels: S.valueLabels, valueFront: S.valueFront, changeLabels: S.changeLabels, changeFront: S.changeFront, changeAsX: S.changeAsX, changeAsY: S.changeAsY, valueStyle: S.valueStyle, curve: S.curve, rangeAlpha: S.rangeAlpha, tierPct: S.tierPct, tierHalf: S.tierHalf, tierRing: S.tierRing, shortEffort: S.shortEffort, shortEffortTouched: S.shortEffortTouched, extWithFamily: S.extWithFamily, xRel: S.xRel, yRel: S.yRel, ramp: S.ramp, guideAxes: S.guideAxes, guideBox: S.guideBox, guideBoxColor: S.guideBoxColor, zoneColor: S.zoneColor, nameAt: S.nameAt, tallRatio: S.tallRatio, valueAsX: S.valueAsX, valueAsY: S.valueAsY, valueVsX: S.valueVsX, valueVsY: S.valueVsY, smallCaps: S.smallCaps, smallCapsOff: S.smallCapsOff, smallCapsAuto: S.smallCapsAuto, subPlans: S.subPlans, autoPts: S.autoPts, autoBest: S.autoBest, autoBestPct: S.autoBestPct, autoBase: S.autoBase, autoBasePts: safeAutoBasePts() };
   }
   function applySet(snap, isBuiltin = false) {
     if (snap.selected) S.selected = new Set(snap.selected.filter((id) => BY_ID.has(id)));
@@ -3886,7 +4052,7 @@
     for (const k of ['x', 'y', 'price', 'xScale', 'yScale', 'pareto', 'frontStyle', 'fullFrontier', 'guides', 'labels', 'ladderAt', 'colorBy', 'idColor', 'dual', 'connect', 'markEffort', 'markStyle', 'grid', 'axisText', 'glow', 'hideOlder', 'zone', 'zoneStyle', 'shape', 'focus', 'lineStyle', 'valueLabels', 'valueFront', 'shortEffort', 'shortEffortTouched', 'extWithFamily', 'xRel', 'yRel', 'ramp', 'guideAxes', 'guideBox', 'guideBoxColor', 'zoneColor', 'nameAt', 'tallRatio', 'valueAsX', 'valueAsY', 'valueVsX', 'valueVsY', 'smallCaps', 'smallCapsOff', 'smallCapsAuto', 'subPlans', 'autoPts', 'autoBest', 'autoBestPct', 'autoBase', 'autoBasePts']) if (snap[k] != null) S[k] = snap[k];
     if (!isBuiltin && snap.price == null) S.price = 'api';
     if (snap.shortEffort != null && snap.shortEffortTouched == null) S.shortEffortTouched = true;
-    for (const key of ['basis', 'basisFill', 'customWeights', 'customCover', 'rowLayout', 'rowMetric', 'rowScale']) S[key] = snap[key] ?? DEFAULT_STATE[key];
+    for (const key of ['basis', 'basisFill', 'customWeights', 'customCover', 'rowLayout', 'rowMetric', 'rowScale', 'changeLabels', 'changeFront', 'changeAsX', 'changeAsY', 'valueStyle', 'curve', 'rangeAlpha', 'tierPct', 'tierHalf', 'tierRing']) S[key] = snap[key] ?? DEFAULT_STATE[key];
     subLegacyNotice = null;
     fixMixState(); fixAxes(); fixMarks();
     mixUndo = null; mixDrag = null; zeroWeights.clear();
@@ -3993,15 +4159,15 @@
     const valuesOn = S.valueLabels === 'x' || S.valueLabels === 'y' || S.valueLabels === 'both';
     S.shortEffort = valuesOn;
   }
-  function syncValueMix(axis, ex, T, hasRef) {
-    const asKey = axis === 'x' ? 'valueAsX' : 'valueAsY', form = S[asKey] || 'auto', mix = isMixForm(form);
-    const wrap = $(axis === 'x' ? 'valueMixX' : 'valueMixY');
+  function syncValueMix(axis, ex, T, hasRef, kind = 'value') {
+    const asKey = kind + 'As' + axis.toUpperCase(), form = S[asKey] || 'auto', mix = isMixForm(form);
+    const wrap = $(kind + 'Mix' + axis.toUpperCase());
     if (!wrap) return;
     wrap.hidden = !mix;
     if (!mix) return;
     const spec = parseValueForm(form) || { main: ['v'], paren: ['d', 'p'] };
     const refTxt = hasRef && S[axis === 'x' ? 'valueVsX' : 'valueVsY'] === 'axis' ? `${axis.toUpperCase()}'s 1.0` : 'best shown';
-    const tokName = { v: 'Value', d: `Diff vs ${refTxt}`, p: `Percent of ${refTxt}`, r: `Multiple of ${refTxt}` };
+    const tokName = kind === 'change' ? { v: 'Both endpoints', d: 'Raw change', p: 'Percentage change', r: 'Multiple of previous effort' } : { v: 'Value', d: `Diff vs ${refTxt}`, p: `Percent of ${refTxt}`, r: `Multiple of ${refTxt}` };
     const tokForm = { v: 'value', d: 'delta', p: 'pct', r: 'rel' };
     for (const slot of ['main', 'paren']) {
       const list = spec[slot], seg = wrap.querySelector(`.mix-seg[data-slot="${slot}"]`);
@@ -4022,7 +4188,7 @@
     fixAxes();
     applyShortEffortAuto();
     renderMetricMenus(); $('activeOnly').checked = S.activeOnly; $('markSel').value = S.markEffort; $('fullFrontier').checked = S.fullFrontier; $('valueFront').checked = !!S.valueFront; $('shortEffort').checked = !!S.shortEffort;
-    $('nameAtMaxX').checked = S.nameAt === 'maxX'; $('smallCaps').checked = S.smallCaps; $('valueVsX').value = S.valueVsX; $('valueVsY').value = S.valueVsY; $('valueAsX').value = isMixForm(S.valueAsX) ? 'custom' : S.valueAsX; $('valueAsY').value = isMixForm(S.valueAsY) ? 'custom' : S.valueAsY; syncValueMix('x'); syncValueMix('y'); $('tallRatio').value = S.tallRatio; $('tallRatioOut').textContent = (+S.tallRatio).toFixed(1) + '×'; syncAuto();
+    $('nameAtMaxX').checked = S.nameAt === 'maxX'; $('smallCaps').checked = S.smallCaps; $('valueVsX').value = S.valueVsX; $('valueVsY').value = S.valueVsY; $('tallRatio').value = S.tallRatio; $('tallRatioOut').textContent = (+S.tallRatio).toFixed(1) + '×'; syncAuto();
     $('extFamSeg')?.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === (S.extWithFamily || 'auto'))));
     $('showDeprecated').checked = S.showDeprecated; $('openOnly').checked = S.openOnly; $('hideOlder').checked = S.hideOlder; $('allLabs').checked = S.allLabs; $('addEffort').value = S.addEffort; $('themeSel').value = S.theme;
     const seedEl = $('benchSeed'); if (seedEl) seedEl.value = pickState().seed;
@@ -4338,53 +4504,91 @@
   const zoneColorSync = () => { const b = $('zoneColorSeg').querySelector('[data-v="model"]'), ok = S.zone === 'beats' || S.zone === 'knee'; b.disabled = !ok; b.title = ok ? 'The model\'s own colour: each pinned model\'s for Beats pinned, the sweet spot\'s for Sweet spot' : 'Only for Beats pinned and Sweet spot, which are drawn around a model (other zones use the theme colour)'; };
   $('zoneSeg').addEventListener('click', zoneColorSync); syncs.push(zoneColorSync);
   $('rampSel').addEventListener('change', (e) => { S.ramp = e.target.value; markDirty(); save(); render(); });
-  $('valueFront').addEventListener('change', (e) => { S.valueFront = e.target.checked; markDirty(); save(); render(); });
-  for (const a of ['x', 'y']) {
-    const asKey = a === 'x' ? 'valueAsX' : 'valueAsY', vsKey = a === 'x' ? 'valueVsX' : 'valueVsY';
-    $(asKey).addEventListener('change', (e) => {
-      const v = e.target.value;
-      if (v === 'custom') {
-        const prev = parseValueForm(S[asKey]);
-        S[asKey] = prev && S[asKey] !== 'value' ? encodeMix(prev.main, prev.paren) : lastMix[a];
-        lastMix[a] = S[asKey];
-      } else {
-        S[asKey] = v;
-      }
-      markDirty(); save(); render();
-    });
-    $(vsKey).addEventListener('change', (e) => { S[vsKey] = e.target.value; markDirty(); save(); render(); });
+  const changeWrap = $('valueAsWrap').cloneNode(true);
+  changeWrap.id = 'changeAsWrap';
+  changeWrap.querySelectorAll('[id]').forEach(el => el.id = el.id.replace(/^value/, 'change'));
+  changeWrap.querySelectorAll('[aria-label]').forEach(el => el.setAttribute('aria-label', el.getAttribute('aria-label').replace('value', 'change')));
+  changeWrap.querySelectorAll('[data-tok="v"]').forEach(el => el.firstChild.data = 'pair');
+  $('changeSeg').parentElement.append(changeWrap);
+  for (const cap of ['X', 'Y']) {
+    $('changeVs' + cap).remove();
+    $('changeAs' + cap + 'Label').title = 'Compare the next shown effort with the previous one, in effort order';
+    const sel = $('changeAs' + cap);
+    for (const o of sel.options) o.textContent = o.textContent.replaceAll('value', 'pair').replace(' of 1.0', ' change').replace(' vs 1.0', ' change').replace('× change', '× previous');
   }
-  $('valueAsWrap').addEventListener('click', (e) => {
-    const swap = e.target.closest('button.mix-swap');
-    if (swap) {
-      const a = swap.dataset.axis, asKey = a === 'x' ? 'valueAsX' : 'valueAsY';
-      const spec = parseValueForm(S[asKey]);
-      if (!spec || !spec.paren.length) return;
-      S[asKey] = lastMix[a] = encodeMix(spec.paren, spec.main);
-      markDirty(); save(); render();
-      return;
+  syncs.push(bindSeg('changeSeg', 'changeLabels', markDirty));
+  const syncDisplay = () => {
+    for (const id of ['changeFront', 'tierRing', 'tierHalf']) $(id).checked = S[id];
+    for (const id of ['rangeAlpha', 'tierPct', 'curve', 'valueStyle']) $(id).value = S[id];
+    $('rangeOut').textContent = S.rangeAlpha ? S.rangeAlpha + '%' : 'Off';
+    $('halfLabel').textContent = '(' + tierLabel(S.tierPct / 2) + ')';
+    for (const kind of ['value', 'change']) for (const a of ['X', 'Y']) {
+      const key = kind + 'As' + a;
+      $(key).value = isMixForm(S[key]) ? 'custom' : S[key];
+      syncValueMix(a.toLowerCase(), null, null, false, kind);
     }
-    const btn = e.target.closest('.mix-seg button[data-tok]');
-    if (!btn) return;
-    const seg = btn.closest('.mix-seg'), a = seg.dataset.axis, slot = seg.dataset.slot, other = slot === 'main' ? 'paren' : 'main', tok = btn.dataset.tok;
-    const asKey = a === 'x' ? 'valueAsX' : 'valueAsY';
-    const spec = parseValueForm(S[asKey]) || { main: ['v'], paren: ['d', 'p'] };
-    const main = spec.main.slice(), paren = spec.paren.slice();
-    const cur = slot === 'main' ? main : paren, alt = other === 'main' ? main : paren;
-    const idx = cur.indexOf(tok);
-    if (idx >= 0) {
-      if (slot === 'main' && main.length === 1 && !paren.length) return;
-      cur.splice(idx, 1);
-      if (!main.length && paren.length) main.push(paren.shift());
-    } else {
-      const oi = alt.indexOf(tok);
-      if (oi >= 0) alt.splice(oi, 1);
-      cur.push(tok);
-      if (!main.length && paren.length) main.push(paren.shift());
-    }
-    S[asKey] = lastMix[a] = encodeMix(main, paren);
-    markDirty(); save(); render();
+  };
+  syncs.push(syncDisplay);
+  for (const id of ['valueFront', 'changeFront', 'tierRing', 'tierHalf', 'tierPct', 'curve', 'valueStyle', 'rangeAlpha']) {
+    const input = $(id);
+    input.addEventListener('change', () => {
+      S[id] = input.type === 'checkbox' ? input.checked : ['number', 'range'].includes(input.type) ? (input.value === '' ? S[id] : +input.value) : input.value;
+      fixMarks(); syncDisplay(); markDirty(); save(); render();
+    });
+  }
+  let rangeFrame;
+  $('rangeAlpha').addEventListener('input', e => {
+    S.rangeAlpha = +e.target.value; syncDisplay();
+    cancelAnimationFrame(rangeFrame); rangeFrame = requestAnimationFrame(render);
   });
+  for (const kind of ['value', 'change']) {
+    for (const a of ['x', 'y']) {
+      const asKey = kind + 'As' + a.toUpperCase(), vsKey = a === 'x' ? 'valueVsX' : 'valueVsY';
+      $(asKey).addEventListener('change', (e) => {
+        const v = e.target.value;
+        if (v === 'custom') {
+          const prev = parseValueForm(S[asKey]);
+          S[asKey] = prev && S[asKey] !== 'value' ? encodeMix(prev.main, prev.paren) : lastMix[asKey];
+          lastMix[asKey] = S[asKey];
+        } else {
+          S[asKey] = v;
+        }
+        syncDisplay(); markDirty(); save(); render();
+      });
+      if (kind === 'value') $(vsKey).addEventListener('change', (e) => { S[vsKey] = e.target.value; syncDisplay(); markDirty(); save(); render(); });
+    }
+    $(kind + 'AsWrap').addEventListener('click', (e) => {
+      const swap = e.target.closest('button.mix-swap');
+      if (swap) {
+        const a = swap.dataset.axis, asKey = kind + 'As' + a.toUpperCase();
+        const spec = parseValueForm(S[asKey]);
+        if (!spec || !spec.paren.length) return;
+        S[asKey] = lastMix[asKey] = encodeMix(spec.paren, spec.main);
+        syncDisplay(); markDirty(); save(); render();
+        return;
+      }
+      const btn = e.target.closest('.mix-seg button[data-tok]');
+      if (!btn) return;
+      const seg = btn.closest('.mix-seg'), a = seg.dataset.axis, slot = seg.dataset.slot, other = slot === 'main' ? 'paren' : 'main', tok = btn.dataset.tok;
+      const asKey = kind + 'As' + a.toUpperCase();
+      const spec = parseValueForm(S[asKey]) || { main: ['v'], paren: ['d', 'p'] };
+      const main = spec.main.slice(), paren = spec.paren.slice();
+      const cur = slot === 'main' ? main : paren, alt = other === 'main' ? main : paren;
+      const idx = cur.indexOf(tok);
+      if (idx >= 0) {
+        if (slot === 'main' && main.length === 1 && !paren.length) return;
+        cur.splice(idx, 1);
+        if (!main.length && paren.length) main.push(paren.shift());
+      } else {
+        const oi = alt.indexOf(tok);
+        if (oi >= 0) alt.splice(oi, 1);
+        cur.push(tok);
+        if (!main.length && paren.length) main.push(paren.shift());
+      }
+      S[asKey] = lastMix[asKey] = encodeMix(main, paren);
+      syncDisplay(); markDirty(); save(); render();
+    });
+  }
   $('nameAtMaxX').addEventListener('change', (e) => { S.nameAt = e.target.checked ? 'maxX' : 'end'; if (e.target.checked && !S.smallCapsOff && !S.smallCaps) { S.smallCaps = S.smallCapsAuto = true; } else if (!e.target.checked && S.smallCapsAuto) { S.smallCaps = S.smallCapsAuto = false; } $('smallCaps').checked = S.smallCaps; markDirty(); save(); render(); });
   $('smallCaps').addEventListener('change', (e) => { S.smallCaps = e.target.checked; S.smallCapsOff = !e.target.checked; S.smallCapsAuto = false; markDirty(); save(); render(); });
   let tallFrame = 0;
@@ -4425,7 +4629,13 @@
   $('hideOlder').addEventListener('change', (e) => { S.hideOlder = e.target.checked; markDirty(); save(); renderList(); render(); });
   $('allLabs').addEventListener('change', (e) => { S.allLabs = e.target.checked; save(); renderList(); render(); });
   $('addEffort').addEventListener('change', (e) => { S.addEffort = e.target.value; save(); });
-  $('themeSel').addEventListener('change', (e) => { S.theme = e.target.value; applyTheme(); save(); render(); });
+  for (const [id, group] of [['autoLight', 'Light'], ['autoDark', 'Dark']]) {
+    $(id).innerHTML = $('themeSel').querySelector(`optgroup[label="${group}"]`).innerHTML;
+  }
+  for (const id of ['themeSel', 'autoLight', 'autoDark']) $(id).addEventListener('change', e => {
+    S[id === 'themeSel' ? 'theme' : id] = e.target.value;
+    applyTheme(); save(); render();
+  });
   $('search').addEventListener('input', (e) => { search = e.target.value; renderList(); });
   $('selDefaults').addEventListener('click', () => { S.selected = new Set(defaultSelection()); markDirty(); save(); renderList(); render(); });
   $('selTop').addEventListener('click', () => { S.selected = new Set(visibleCatalog({ keepSelected: false }).slice(0, 20).map((m) => m.id)); markDirty(); save(); renderList(); render(); });
@@ -4567,12 +4777,18 @@
   }, true);
   // each soft-pill option reserves its bold width (see .seg button::after); segs built later get theirs on the next sync
   syncs.push(() => document.querySelectorAll('.seg button:not([data-t])').forEach((b) => { b.dataset.t = b.textContent; }));
+  const darkDevice = matchMedia('(prefers-color-scheme: dark)');
   function applyTheme() {
-    if (S.theme === 'system') document.documentElement.removeAttribute('data-theme');
-    else document.documentElement.setAttribute('data-theme', S.theme);
+    for (const id of ['themeSel', 'autoLight', 'autoDark']) {
+      const key = id === 'themeSel' ? 'theme' : id;
+      $(id).value = S[key];
+      if (!$(id).value) $(id).value = S[key] = DEFAULT_STATE[key];
+    }
+    $('autoThemes').hidden = S.theme !== 'system';
+    document.documentElement.dataset.theme = S.theme === 'system' ? (darkDevice.matches ? S.autoDark : S.autoLight) : S.theme;
     renderList();
   }
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { renderList(); render(); });
+  darkDevice.addEventListener('change', () => { if (S.theme === 'system') { applyTheme(); render(); } });
 
   // ---------- chart ----------
   const svg = $('chart');
@@ -4617,8 +4833,8 @@
     if (S.autoBest) {
       if (!(best > 0)) why.push(`% rule skipped: the best ${T.label} is ${T.fmt(best)}, so a percentage of it is nothing`);
       else {
-        const f = S.autoBestPct / 100, cut = low ? best * (1 + f) : best * (1 - f);
-        for (const m of pool) { const mv = valOf(m, k); if (low ? mv <= cut : mv >= cut) keep.add(m); }
+        const margin = best * (S.autoBestPct / 100), cut = low ? best + margin : best - margin;
+        for (const m of pool) if (withinMargin(valOf(m, k), best, margin)) keep.add(m);
         why.push(`within ${S.autoBestPct}% of the best ${T.label} (${T.fmt(best)}, so ${low ? 'at most' : 'at least'} ${T.fmt(cut)})`);
       }
     }
@@ -5106,6 +5322,9 @@
       </div>`;
     }).join('');
   }
+  $('turnStat').addEventListener('change', e => {
+    S.turnStat = e.target.value; applyUsageTurnCosts(); save(); renderList(); render();
+  });
   function syncPriceBar() {
     const bar = $('priceBar');
     if (!bar || !PM) return;
@@ -5116,16 +5335,17 @@
       btn.setAttribute('aria-pressed', String(!leg && btn.dataset.price === S.price));
     });
     const activeCostKey = subAxisKey(S.x) ? S.x : subAxisKey(S.y) ? S.y : 'costPerTask';
+    $('turnStatWrap').hidden = ![S.x, S.y].includes('myUsageCostPerTurn');
+    $('turnStat').value = S.turnStat === 'median' ? 'median' : 'mean';
     const costSeg = $('costBasisSeg');
     if (costSeg) {
       const showMix = S.basis !== 'aa' || activeCostKey === 'myCost';
       const hasT3 = ALL.some((m) => !m.deprecated && Number.isFinite(m.t3CostPerTurn));
-      const hasMyT3 = !!usageCred || ALL.some((m) => !m.deprecated && Number.isFinite(m.myUsageCostPerTurn));
       costSeg.querySelectorAll('button').forEach((btn) => {
         const k = btn.dataset.cost;
         if (k === 'myCost') btn.hidden = !showMix;
         if (k === 't3CostPerTurn') btn.hidden = !hasT3 && activeCostKey !== 't3CostPerTurn';
-        if (k === 'myUsageCostPerTurn') btn.hidden = !hasMyT3 && activeCostKey !== 'myUsageCostPerTurn';
+        if (k === 'myUsageCostPerTurn') btn.title = usageCred ? 'Your private T3 turn costs' : 'Unlock your T3 usage to see turn costs';
         btn.setAttribute('aria-pressed', String(!leg && k === activeCostKey));
       });
     }
@@ -5248,6 +5468,18 @@
       else missing.push(m);
     }
     if (isExport && exportCtx.extraOmitted?.length) subOmitted.push(...exportCtx.extraOmitted);
+    // Background efforts extend the visible domain only. They never take
+    // part in selection, baselines, rankings, the frontier or hover targets.
+    const background = [];
+    if (S.rangeAlpha) {
+      const families = new Set(points.map(p => p.m.family)), shown = new Set(points.map(p => p.m.id));
+      for (const m of ALL) {
+        if (!families.has(m.family) || shown.has(m.id) || m.effort === 'non-reasoning' || superseded(m) ||
+            (!S.showDeprecated && m.deprecated) || (S.openOnly && !m.openWeights)) continue;
+        const xv = getAxisVal(m, S.x), yv = getAxisVal(m, S.y);
+        if (scaleOk(S.xScale, xv) && scaleOk(S.yScale, yv)) background.push({ m, xv, yv });
+      }
+    }
     const anchors = [];
     // Ladder at an effort the effort filter hides: a selected model's result at that effort is drawn hollow, so its
     // ladder row still shows that effort. Only the filter hides it: a variant that isn't selected stays off the chart,
@@ -5344,7 +5576,7 @@
     const relCtx = manualF !== null ? { ...refCtx, front: manualF, knee: subBlockedFront ? null : kneeOf(manualF) } : refCtx;
     X = relativeMetric(X, points, 'x', relCtx, manual); Y = relativeMetric(Y, points, 'y', relCtx, manual);
     if (X.ref?.key === 'sweet' && Y.ref?.key === 'sweet' && X.ref.point === Y.ref.point) refCtx.notes = [refCtx.notes[0].replace(/^X: 1.0 =/, '1.0 on both axes =')];
-    for (const p of points.concat(ghosts, anchors)) { p.rawX = p.xv; p.rawY = p.yv; if (X.ref) p.xv /= X.ref.value; if (Y.ref) p.yv /= Y.ref.value; }
+    for (const p of points.concat(ghosts, anchors, background)) { p.rawX = p.xv; p.rawY = p.yv; if (X.ref) p.xv /= X.ref.value; if (Y.ref) p.yv /= Y.ref.value; }
     const bestRaw = (axis) => { const low = METRICS[S[axis]].better === 'low', vs = points.map((p) => p[axis === 'x' ? 'rawX' : 'rawY']).filter(Number.isFinite); return vs.length ? (low ? Math.min(...vs) : Math.max(...vs)) : NaN; };
     labelBase = { x: X.ref && S.valueVsX === 'axis' ? X.ref.value : bestRaw('x'), y: Y.ref && S.valueVsY === 'axis' ? Y.ref.value : bestRaw('y') };
     // each "as" list shows what its forms look like on a real dot: the best shown one that isn't the reference itself
@@ -5431,7 +5663,7 @@
       // one ladder row per line (a non-reasoning dot is its own line), plus a hollow dot whose reasoning line shows no dot
       const lineOf = (p) => p.m.family + (p.m.effort === 'non-reasoning' ? ':nr' : '');
       const valuePoints = [...new Set(points.map(lineOf))].map((line) => {
-        const ps = points.filter((p) => lineOf(p) === line).sort((a,b) => a.m.effortLevel - b.m.effortLevel), fam = ps[0].m.family;
+        const ps = points.filter((p) => lineOf(p) === line).sort(byEffort), fam = ps[0].m.family;
         return S.ladderAt === 'top' ? ps.at(-1) : ps.find((p) => p.m.effort === S.ladderAt) || (line.endsWith(':nr') ? null : anchors.find((p) => p.m.family === fam)) || ps.slice().sort((a,b) => Math.abs(a.m.effortLevel-EFFORT_LEVEL[S.ladderAt])-Math.abs(b.m.effortLevel-EFFORT_LEVEL[S.ladderAt]) || a.m.effortLevel-b.m.effortLevel)[0];
       }).filter(Boolean).concat(anchors.filter((p) => !points.some((q) => q.m.family === p.m.family && q.m.effort !== 'non-reasoning')));
       const ladValTexts = tallSubDesk
@@ -5482,7 +5714,7 @@
       $('chartFoot').innerHTML = `Each dot is one reasoning effort level, low to max${S.markStyle !== 'none' ? `; the ${S.markStyle} marks ${EFFORT_LABEL[S.markEffort]}` : ''}. A lone dot has one setting only.${olderShown ? ` ${LOOK_WORD[lineLook(true)]} lines are older versions.` : ''} ${matchMedia('(hover: none)').matches ? 'Tap a dot for its values; tap again to pin it, then tap another to compare the two.' : 'Hover a dot for its values; click to pin it, then hover another to compare the two. Right-click a dot or a model in the list for more.'}${ladder ? ` ${matchMedia('(hover: none)').matches ? 'Tap' : 'Click'} names in the ladder to highlight those models.` : ''}${ladder && S.ladderAt !== 'top' ? ` Ladder names join each model's ${EFFORT_LABEL[S.ladderAt]} dot. A hollow dot is that effort where your effort filter hides it; a value marked with another effort means the model has no ${EFFORT_LABEL[S.ladderAt]} result.` : ''}<br>Data: <a href="https://artificialanalysis.ai" target="_blank" rel="noopener">Artificial Analysis</a>, ${esc(new Date(DATA.scrapedAt).toISOString().slice(0, 10))}` +
         [...new Set([X.ext, Y.ext].filter(Boolean))].map((e) => ` · ${esc(e.label)}: <a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.by)}</a>, ${esc((e.updated || e.fetchedAt || '').slice(0, 10))}${e.stale ? ' (couldn\'t refresh; last good copy)' : ''}. Matched to Artificial Analysis models by name; where the source doesn't say which effort it ran, it's shown on the model's default one.`).join('') +
         ([S.x, S.y].includes('t3CostPerTurn') ? ` · T3 Code cost per turn: <a href="${esc(DATA.t3CostMeta?.sourceUrl || 'https://mypriors.com')}" target="_blank" rel="noopener">Priors</a> / T3 Code telemetry${DATA.t3CostMeta?.date ? `, ${esc(DATA.t3CostMeta.date)}` : ''}${DATA.t3CostMeta?.stale ? ' (carried forward)' : ''}.` : '') +
-        ([S.x, S.y].includes('myUsageCostPerTurn') && U ? ` · Your T3 Code turn costs: decrypted locally from your private usage gist${usageIsoDay(U.d.generatedAt) ? ` (${esc(usageIsoDay(U.d.generatedAt))})` : ''}.` : '');
+        ([S.x, S.y].includes('myUsageCostPerTurn') && U ? ` · Your T3 · ${S.turnStat === 'median' ? 'median' : 'mean'} of priced turns${usageIsoDay(U.d.generatedAt) ? ` (${esc(usageIsoDay(U.d.generatedAt))})` : ''}.` : '');
 
       const noticeMsg = subLegacyNotice || (subActive && S.price === 'pct' && subEval && !subEval.comparable ? subEval.suppressReason : null);
       $('priceNotice').hidden = !noticeMsg;
@@ -5591,8 +5823,8 @@
       $('legend').innerHTML = ''; renderTable([], new Set(), X, Y); lastPoints = []; lastGhosts = []; lastGeom = null; lastLabelAudit = null; colorKey = null; fillRelativeOptions([]); clearHover(); renderRows(chosen); renderPlan(chosen); renderTasksPanel(chosen); syncHighlights(new Set(), narrow); return;
     }
 
-    const sx = makeScale(points.concat(inScale, anchors).map((p) => p.xv), S.xScale, [M.left, M.left + PW], !!X.ref, tall ? Math.max(4, Math.round(PW / 95)) : 7);
-    const sy = makeScale(points.concat(inScale, anchors).map((p) => p.yv), S.yScale, [M.top + PH, M.top], !!Y.ref, tall ? Math.max(7, Math.round(PH / 85)) : 7);
+    const sx = makeScale(points.concat(inScale, anchors, background).map((p) => p.xv), S.xScale, [M.left, M.left + PW], !!X.ref, tall ? Math.max(4, Math.round(PW / 95)) : 7);
+    const sy = makeScale(points.concat(inScale, anchors, background).map((p) => p.yv), S.yScale, [M.top + PH, M.top], !!Y.ref, tall ? Math.max(7, Math.round(PH / 85)) : 7);
     // a model that isn't on the chart can be 1.0 outside what's shown: the scales aren't stretched to reach it, the note says so
     const offScale = [['X', X, sx, M.left, M.left + PW], ['Y', Y, sy, M.top, M.top + PH]].filter(([, metric, sc, a, b]) => metric.ref?.offChart && !(sc.f(1) >= a - 0.5 && sc.f(1) <= b + 0.5)).map(([axis]) => axis);
     if (!isExport && offScale.length) { $('relativeNote').hidden = false; $('relativeNote').textContent += ` ${offScale.join(' and ')}: 1.0 is beyond the edge of the chart.`; }
@@ -5608,7 +5840,7 @@
     };
     const pts = (list) => list.map(([x, y]) => T(x, y).map((n) => +n.toFixed(2)).join(',')).join(' ');
     const corners = [[M.left, M.top], [M.left + PW, M.top], [M.left + PW, M.top + PH], [M.left, M.top + PH]];
-    for (const p of points.concat(ghosts, anchors)) { p.vx = sx.f(p.xv); p.vy = sy.f(p.yv); [p.px, p.py] = T(p.vx, p.vy); }
+    for (const p of points.concat(ghosts, anchors, background)) { p.vx = sx.f(p.xv); p.vy = sy.f(p.yv); [p.px, p.py] = T(p.vx, p.vy); }
     // color by value: each dot's place between the worse and better ends of the axis. Both: the sum of the two, which barely
     // varies along a cost-vs-score frontier, so it's stretched from the lowest dot shown to the highest.
     const rawU = (p) => { const ux = (p.vx - xWorse) / (xBest - xWorse), uy = (p.vy - yWorse) / (yBest - yWorse); return S.colorBy === 'x' ? ux : S.colorBy === 'y' ? uy : ux + uy; };
@@ -5795,21 +6027,50 @@
       const k = p.m.family + (p.m.effort === 'non-reasoning' ? ':nr' : '');
       (series.get(k) || series.set(k, []).get(k)).push(p);
     }
+    if (background.length) {
+      const faint = svgEl('g', { class: 'effort-range', opacity: S.rangeAlpha / 100, 'pointer-events': 'none', 'aria-hidden': true });
+      lineLayer.prepend(faint);
+      const ranges = new Map(), byLabLine = S.colorBy === 'lab' || (dual !== 'off' && S.idColor === 'lab');
+      for (const p of background) {
+        const fam = p.m.family;
+        if (!ranges.has(fam)) ranges.set(fam, [...(series.get(fam) || [])]);
+        ranges.get(fam).push(p);
+        faint.append(svgEl('circle', { cx: p.px, cy: p.py, r: 3, fill: idColorOf(p.m) }));
+      }
+      for (const ps of ranges.values()) {
+        ps.sort(byEffort);
+        if (ps.length > 1) faint.prepend(svgEl('polyline', { points: ps.map(p => [p.px,p.py].join(',')).join(' '), fill: 'none', stroke: byLabLine ? familyColor(ps[0].m) : C.muted, 'stroke-width': 1.5 }));
+      }
+    }
+    const changes = [], changeFront = S.pareto === 'off' ? new Set(rawFront.map(p => p.m.id)) : frontSet;
     for (const ps of series.values()) {
-      ps.sort((a, b) => a.m.effortLevel - b.m.effortLevel || a.xv - b.xv);
+      ps.sort(byEffort);
       // the dot that carries the model's name (and the bigger dot): its highest effort, or with "bold full name at highest X" its highest X value
       const atMaxX = S.nameAt === 'maxX' && !['all', 'none', 'ladder'].includes(S.labels);
       const nameDot = atMaxX ? ps.reduce((a, b) => (b.xv >= a.xv ? b : a)) : ps.at(-1);
       ps.forEach((p) => { p.series = ps; p.isEnd = p === nameDot; });
-      if (!S.connect || ps.length < 2) continue;
-      for (let i = 1; i < ps.length; i++) segs.push([ps[i - 1].px, ps[i - 1].py, ps[i].px, ps[i].py]);
+      if ((!S.connect && S.changeLabels === 'off') || ps.length < 2) continue;
       const fam = ps[0].m.family, look = lineLook(FAMILY.get(fam)?.older), dash = LINE_DASH[look], byLab = S.colorBy === 'lab' || (dual !== 'off' && S.idColor === 'lab'), byEffortLine = dual === 'lines' && S.idColor === 'effort', lCol = byLab ? familyColor(ps[0].m) : C.muted;
       const dimMul = hlDim(fam) ? 0.2 : spot ? (focusFams.has(fam) ? 1 : 0.25) : fade ? 0.4 : 1;
-      if (glow && byLab && !(spot && !focusFams.has(fam)) && !hlDim(fam)) glowLayer.firstChild.append(svgEl('polyline', { points: ps.map((p) => `${p.px},${p.py}`).join(' '), fill: 'none', stroke: lCol, 'stroke-width': 6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'stroke-dasharray': dash }));
-      if (byEffortLine) {
-        for (let i = 1; i < ps.length; i++) lineLayer.append(svgEl('line', { 'data-fam': fam, x1: ps[i - 1].px, y1: ps[i - 1].py, x2: ps[i].px, y2: ps[i].py, stroke: ps[i].lab, 'stroke-width': lineW(look), 'stroke-linecap': 'round', 'stroke-dasharray': dash, 'stroke-opacity': 0.9 * dimMul }));
-      } else {
-        lineLayer.append(svgEl('polyline', { 'data-fam': fam, points: ps.map((p) => `${p.px},${p.py}`).join(' '), fill: 'none', stroke: lCol, 'stroke-width': lineW(look), 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'stroke-dasharray': dash, 'stroke-opacity': (byLab ? (dual !== 'off' && dual !== 'lines' ? 0.8 : 0.95) : 0.5) * dimMul }));
+      const glowInto = glow && byLab && (!spot || focusFams.has(fam)) && !hlDim(fam) && glowLayer.firstChild;
+      for (let i = 1; i < ps.length; i++) {
+        const a = ps[i - 1], b = ps[i];
+        let path;
+        if (S.connect) {
+          path = drawConnector(lineLayer, a, b, S.curve, { class: 'effort-link', 'data-fam': fam, 'data-from': a.m.effort, 'data-to': b.m.effort,
+            stroke: byEffortLine ? b.lab : lCol, 'stroke-width': lineW(look), 'stroke-dasharray': dash,
+            'stroke-opacity': (byEffortLine ? .9 : byLab ? (dual !== 'off' && dual !== 'lines' ? .8 : .95) : .5) * dimMul }, glowInto);
+          segs.push([a.px, a.py, b.px, b.py]);
+        }
+        if (S.changeLabels === 'off' || a.m.effort === b.m.effort || (S.changeFront && !changeFront.has(b.m.id))) continue;
+        const mid = path && S.curve !== 'straight' ? path.getPointAtLength(path.getTotalLength()/2) : { x: (a.px+b.px)/2, y: (a.py+b.py)/2 };
+        const axes = S.changeLabels === 'both' ? ['x', 'y'] : [S.changeLabels];
+        const text = axes.map(k => {
+          const estimated = (a.isLane2 || b.isLane2) && (k === 'x' ? subX : subY);
+          return (estimated ? '≈' : '') + changeValue(a, b, k, k === 'x' ? X : Y, S['changeAs' + k.toUpperCase()]);
+        }).join(' · ');
+        changes.push({ point: { px: mid.x, py: mid.y, m: b.m }, text,
+          title: `${a.m.familyName} · ${a.m.effort} → ${b.m.effort} · ${axes.join(' / ').toUpperCase()}`, color: readable(b.lab), dim: dimmed(a) && dimmed(b) });
       }
     }
 
@@ -5879,7 +6140,7 @@
     // labels
     const labelLayer = svgEl('g'); plot.append(labelLayer);
     // "frontier only" values follow the frontier that's drawn, or with Pareto off the frontier of the models shown
-    const valueIds = S.valueFront ? (S.pareto !== 'off' ? frontSet : new Set(rawFront.map((p) => p.m.id))) : null;
+    const valueIds = S.valueFront ? changeFront : null;
     let curLabelAudit = null;
     if (S.labels !== 'none' || S.valueLabels !== 'off') {
       if (subActive && !ladder) {
@@ -5895,7 +6156,8 @@
       if (tag) { tag.text += ' · ' + text; tag.class += ' reference-tag'; }
       else tags.push({ point, text, radius: 22, class: 'reference-tag' });
     }
-    placePlotTags(tags, labelLayer, plot, points.concat(visibleGhosts), { M, PW, PH, C });
+    placePlotTags(tags.concat(changes), labelLayer, plot, points.concat(visibleGhosts, anchors), { M, PW, PH, C });
+    if (S.valueStyle !== 'plain') styleValues(labelLayer, C);
 
     if (isExport) {
       exportCtx.labelAudit = curLabelAudit || { overlaps: 0, dotOverlaps: 0, misattached: 0, sameRowHits: 0, leaderThroughOtherMark: 0, leaderThroughOtherLabel: 0, leaderCrossLeader: 0, maxLeaderLenRaw: 0, maxLeaderLen: 0, drawn: 0, drawnMeasuredIds: [], drawnEstimateIds: [], droppedFrontierCount: 0, droppedMeasuredCount: 0 };
@@ -5999,6 +6261,22 @@
     const w = S.halo === 'none' ? 0 : S.halo === 'thick' ? width : isDark() ? Math.max(1.5, width - 1.5) : Math.max(2, width - 0.75);
     return w ? { stroke: css('--surface'), 'stroke-width': w, 'paint-order': 'stroke', 'stroke-linejoin': 'round', 'stroke-opacity': S.halo === 'thick' ? 1 : 0.92 } : {};
   }
+  function styleValues(layer, C) {
+    const labels = [...layer.querySelectorAll('.plot-value')].map(el => [el, el.getBBox()]);
+    for (const [el, b] of labels) {
+      if (!(b.width > 0 && b.height > 0)) continue;
+      const color = el.dataset.color || el.getAttribute('fill'), flag = S.valueStyle === 'flag';
+      const bg = svgEl('rect', { x: b.x-2, y: b.y-1, width: b.width+4, height: b.height+2, rx: flag ? 1 : 5,
+        fill: flag ? C.surface : mix(C.surface, color, .16), 'pointer-events': 'none' });
+      if (el.dataset.fam) bg.dataset.fam = el.dataset.fam;
+      el.before(bg); el.removeAttribute('stroke');
+      if (flag) {
+        const bar = svgEl('rect', { x: b.x-3, y: b.y, width: 2, height: b.height, rx: 1, fill: color, 'pointer-events': 'none' });
+        if (el.dataset.fam) bar.dataset.fam = el.dataset.fam;
+        el.before(bar);
+      }
+    }
+  }
   // Place chart annotations after model/effort labels, so their actual boxes are reserved too.
   function placePlotTags(tags, layer, plot, points, { M, PW, PH, C }) {
     if (!tags.length) return;
@@ -6013,11 +6291,27 @@
       for (let i = 1; i < n; i++) { const x = x1 + (x2 - x1) * i / n, y = y1 + (y2 - y1) * i / n; if (texts.some((o) => x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1)) return true; }
       return false;
     };
+    let fadedChanges = null;
     for (const tag of tags) {
       const p = tag.point, w = textW(tag.text, 11, 600), h = 15;
       let placed = null;
       const box = (x, y) => ({ x0: x - w / 2 - 3, x1: x + w / 2 + 3, y0: y - h / 2 - 3, y1: y + h / 2 + 3 });
       const clear = (b) => b.x0 >= M.left && b.x1 <= M.left + PW && b.y0 >= M.top && b.y1 <= M.top + PH && !boxes.some((o) => overlaps(o, b));
+      if (tag.title) {
+        // A nearby fallback stays attached to the same segment. Never send
+        // a change across the chart to fill an unrelated patch of white space.
+        for (const [dx, dy] of [[0,0],[0,-13],[0,13],[0,-25],[0,25],[-w/2-9,0],[w/2+9,0]]) {
+          const x = p.px + dx, y = p.py + dy, b = box(x, y);
+          if (!clear(b)) continue;
+          boxes.push(b);
+          const g = svgEl('g', { 'data-fam': p.m.family, class: 'effort-change', 'aria-label': tag.title + ' ' + tag.text });
+          if (dx || dy) g.append(svgEl('line', { x1: p.px, y1: p.py, x2: x - Math.sign(dx)*w/2, y2: y - Math.sign(dy)*7, stroke: tag.color, 'stroke-width': .8, 'stroke-opacity': .6 }));
+          g.append(svgEl('title', {}, tag.title + ' · ' + tag.text));
+          g.append(svgEl('text', { class: 'plot-value', x, y: y + 4, 'text-anchor': 'middle', fill: tag.color, 'font-size': 11, 'font-weight': 600, style: 'font-variant-numeric:tabular-nums', ...halo(5) }, tag.text));
+          (tag.dim ? (fadedChanges ||= layer.appendChild(svgEl('g', { opacity: .42 }))) : layer).append(g); break;
+        }
+        continue;
+      }
       // first where its leader crosses no label, then anywhere
       outer: for (const free of [true, false]) for (const r of [tag.radius, tag.radius + 12, tag.radius + 24, tag.radius + 40, tag.radius + 60, tag.radius + 84]) for (let a = 0; a < 16; a++) {
         const angle = a * Math.PI / 8 - Math.PI / 2, x = p.px + r * Math.cos(angle), y = p.py + r * Math.sin(angle);
@@ -6147,26 +6441,26 @@
     const nonFrontItems = [...measuredNonFront, ...estItems];
 
     const lblFont = W < 340 ? 8.2 : narrow ? 8.8 : 10.5;
-    const subX = subAxisKey(S.x);
+    const subX = subAxisKey(S.x), subY = subAxisKey(S.y);
     const labelTextOf = (p) => {
       const nm = subShortName(p.m, narrow);
       const showEff = p.m.effort && p.m.effort !== 'default' && p.m.effort !== 'non-reasoning' && (!p.isEnd || p.m.effort !== 'max');
+      const core = `${nm}${showEff ? ' ' + p.m.effort : ''}`;
+      if (S.valueLabels !== 'off') {
+        if (!valueIds || valueIds.has(p.m.id)) {
+          const xTxt = (subX && p.isLane2 ? '≈' : '') + axisValue(p, 'x', X);
+          const yTxt = (subY && p.isLane2 ? '≈' : '') + axisValue(p, 'y', Y);
+          const vTxt = S.valueLabels === 'y' ? yTxt : S.valueLabels === 'x' ? xTxt : `${xTxt} · ${yTxt}`;
+          return S.labels === 'none' ? vTxt : `${core} · ${vTxt}`;
+        }
+        return core;
+      }
+      if (!frontSet.has(p.m.id) && !p.isLane2 && !isExport) return core;
       const costVal = subX ? (p.rawX ?? p.xv) : (p.rawY ?? p.yv);
       const valStr = S.price === 'pct' ? PM.fmtPct(costVal, p.isLane2) : PM.fmtPlanUsd(costVal, p.isLane2);
       const poolSuffix = (S.price === 'pct' && subEval?.hasOtherPoolLane2 && p.isLane2 && p.subPrice?.poolLabel)
         ? ` · ${p.subPrice.poolLabel.split('·')[1]?.trim() || ''}` : '';
-      const core = `${nm}${showEff ? ' ' + p.m.effort : ''}`;
-      if (S.valueLabels !== 'off') {
-        if (!valueIds || valueIds.has(p.m.id)) {
-          const yTxt = axisValue(p, 'y', Y), xTxt = subX && !X.ref && S.valueAsX === 'auto' ? valStr : axisValue(p, 'x', X);
-          const vTxt = S.valueLabels === 'y' ? yTxt : S.valueLabels === 'x' ? xTxt : `${xTxt} · ${yTxt}`;
-          if (S.labels === 'none') return `${p.isLane2 && !vTxt.includes('≈') ? '≈ ' : ''}${vTxt}`;
-          return `${p.isLane2 && !vTxt.includes('≈') ? '≈ ' : ''}${core} · ${vTxt}`;
-        }
-        return core;
-      }
-      const includeVal = frontSet.has(p.m.id) || p.isLane2 || isExport;
-      return includeVal ? `${core} (${valStr}${poolSuffix})` : core;
+      return `${core} (${valStr}${poolSuffix})`;
     };
 
     const topMarginAllow = isExport ? 4 : (M.top >= 70 ? 14 : M.top >= 54 ? 10 : 4);
@@ -6470,6 +6764,10 @@
         'font-size': lblFont, 'font-weight': weight,
         'font-family': 'system-ui, -apple-system, Segoe UI, sans-serif',
       }, txt);
+      if (S.valueLabels !== 'off' && (!valueIds || valueIds.has(p.m.id))) {
+        lblEl.classList.add('plot-value'); lblEl.dataset.color = readable(idColor(p));
+        lblEl.style.fontVariantNumeric = 'tabular-nums';
+      }
       into.append(lblEl);
       let realBox = best.box;
       try {
@@ -6654,6 +6952,7 @@
       const el = into.appendChild(svgEl('text', { 'data-fam': p.m.family, x: tx, y: ty, fill: small ? C.muted : asSeries && byLab ? readable(idColor(p)) : pinned ? C.ink : C.ink2, 'font-size': size, 'font-weight': weight, style: value ? 'font-variant-numeric:tabular-nums' : null, ...halo(small ? 2.5 : 3.5) }, small ? null : t));
       if (!small && S.shortEffort && kind === 'label' && p.m.effort !== 'default' && p.m.effort !== 'non-reasoning') el.append(svgEl('title', {}, `${p.m.familyName} (${EFFORT_LABEL[p.m.effort]} effort)`));
       if (small) words(el, p, tag, value);
+      if (value) { el.classList.add('plot-value'); el.dataset.color = readable(idColor(p)); }
       if (!small) nameAt.set(p, { x: placed.dx + w / 2, y: placed.dy + H / 2, dx: placed.dx, dy: placed.dy, w, b: placed.b, el, lead });
     }
     if (!ladderPlaced) placeLadder();
@@ -7435,7 +7734,7 @@
   $('planSel').addEventListener('change', (e) => {
     const n = e.target.value; S.plan = n;
     if (n !== 'custom') S.planPrice = PLANS.flatMap(([, ps]) => ps).find(([name]) => name === n)[1];
-    PLAN_FEE = +S.planPrice || 0; derive(); save(); render(); renderUsage(); // the usage card's plans default to this one
+    PLAN_FEE = +S.planPrice || 0; derive(); save(); render(); renderUsage(); // Update suggestions without changing subscription fees.
   });
   $('planPrice').addEventListener('change', (e) => { S.planPrice = Math.max(0, +e.target.value || 0); S.plan = 'custom'; PLAN_FEE = S.planPrice; derive(); save(); render(); renderUsage(); });
   // "Your index": one setting, shown in the options and under Subscription math
@@ -7587,7 +7886,7 @@
   const uPrice = (r, p) => (r.inp * p.in + r.cr * (p.cachedIn ?? p.in) + r.cw * (p.cacheWrite || p.in) + r.out * p.out) / 1e6;
   // How you pay each T3 Code provider unless the data or you say otherwise. Antigravity is listed even when no use of it
   // was found, so its fee still counts in the plan totals.
-  const U_BILLING = { claudeAgent: 'subscription', codex: 'subscription', antigravity: 'subscription', codex_openai_api: 'api', opencode: 'api' };
+  const U_BILLING = { claudeAgent: 'subscription', codex: 'subscription', codex_lean: 'subscription', antigravity: 'subscription', codex_openai_api: 'api', opencode: 'api' };
   // Daily paces and spikes use an exponentially weighted average: each day counts 25%, the one before 19%, then 14%, …
   const U_ALPHA = 0.25;
   const U_PACE_DEF = 'the daily pace is an exponentially weighted average of the days up to the last complete one (α = 0.25: that day counts 25%, the one before 19%, then 14%, 11%, …), so it follows a change within days and one odd day doesn\'t swing it';
@@ -7668,7 +7967,7 @@
     // one model reached two ways (its own API and a router like OpenCode) shares a label: name the route
     const dup = models.map((m) => models.filter((x) => x.label === m.label).length > 1);
     models.forEach((m, i) => { if (dup[i]) m.label += ` (${m.id.includes('/') ? m.id.split('/')[0] : 'direct'})`; });
-    const instances = d.instances.map((x) => ({ id: String(x?.id ?? ''), label: String(x?.label || x?.id || '?'), driver: String(x?.driver || ''),
+    const instances = d.instances.map((x) => ({ id: String(x?.id ?? ''), label: String(x?.label || x?.id || '?'), driver: x?.driver === 'codex_lean' ? 'codex' : String(x?.driver || ''),
       billing: ['subscription', 'api', 'unknown'].includes(x?.billing) ? x.billing : U_BILLING[x?.id] || 'unknown',
       // what its request counts count: API calls, or (T3 Code's fallback, where no call count is known) whole turns, which are never added to request totals
       unit: x?.requestUnit === 'turns' ? 'turns' : 'calls' }));
@@ -7767,6 +8066,7 @@
   }
   // plans: billing, count, optional start-date change, and unit monthly fee per provider, owner-editable (S.usagePlans)
   const U_PLANS = PLANS.flatMap(([, ps]) => ps);
+  const uFee = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', trailingZeroDisplay: 'stripIfInteger' }).format;
   const uValidIsoDay = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && (() => {
     const d = new Date(s + 'T00:00:00Z');
     return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
@@ -7776,32 +8076,37 @@
     const inst = U.instances[i], map = S.usagePlans && typeof S.usagePlans === 'object' && !Array.isArray(S.usagePlans) ? S.usagePlans : null;
     const rawSaved = map && Object.hasOwn(map, inst.id) ? map[inst.id] : null;
     const saved = rawSaved && typeof rawSaved === 'object' && !Array.isArray(rawSaved) ? rawSaved : {};
-    const label = (inst.label || '').toLowerCase();
-    const guess = U_PLANS.filter(([n]) => label.includes(n.toLowerCase())).sort((a, b) => b[0].length - a[0].length)[0]
-      || (S.plan !== DEFAULT_STATE.plan && U_PLANS.find(([n, , lab]) => n === S.plan && lab && (lab === U.instLab[i] || (lab === 'xai' && U.instLab[i] === 'spacexai'))));
     const billing = ['subscription', 'api', 'unknown'].includes(saved.billing) ? saved.billing : (inst.billing || 'unknown');
-    const plan = typeof saved.plan === 'string' ? saved.plan : (guess?.[0] ?? '');
+    const plan = typeof saved.plan === 'string' ? saved.plan : (uNum(saved.fee) > 0 ? 'custom' : '');
     const qtyRaw = uNum(saved.qty);
-    const qty = Number.isSafeInteger(qtyRaw) && qtyRaw >= 1 && qtyRaw <= 99 ? qtyRaw : 1;
+    const qty = Number.isSafeInteger(qtyRaw) && qtyRaw >= 0 && qtyRaw <= 99 ? qtyRaw : 1;
+    const next = saved.nextFrom === U.latest.slice(0, 7) ? uNum(saved.nextQty) : NaN;
+    const nextQty = Number.isSafeInteger(next) && next >= 0 && next <= 99 ? next : null;
     const feeCandidate = saved.fee != null ? uNum(saved.fee) : (U_PLANS.find(([n]) => n === plan)?.[1] ?? 0);
     const unitFee = billing === 'subscription' && Number.isFinite(feeCandidate) && feeCandidate >= 0 ? Math.min(100000, feeCandidate) : 0;
     const since = billing === 'subscription' && uValidIsoDay(saved.since) ? saved.since : '';
     const prevRaw = saved.prevQty == null || saved.prevQty === '' ? (qty > 1 ? 1 : 0) : uNum(saved.prevQty);
     const prevQty = Number.isSafeInteger(prevRaw) && prevRaw >= 0 && prevRaw <= 99 ? prevRaw : (qty > 1 ? 1 : 0);
-    return { billing, plan, qty, unitFee, fee: unitFee * qty, since, prevQty, guessed: saved.plan == null && !!guess };
+    // Older undated multi-plan entries automatically stored 1.
+    const inferPrev = saved.inferPrev === true ||
+      (saved.inferPrev == null && !since && (saved.prevQty == null || (qty > 1 && saved.prevQty === 1)));
+    return { billing, plan, qty, nextQty, unitFee, fee: unitFee * qty, since, prevQty, inferPrev };
   }
-  const usageQtyOnDay = (pl, day) => (pl.billing !== 'subscription' || !(pl.unitFee > 0)) ? 0 : (pl.since && day < pl.since ? pl.prevQty : pl.qty);
+  const usageQtyOnDay = (pl, day) => pl.billing !== 'subscription' ? 0 : (pl.since && day < pl.since ? pl.prevQty : pl.qty);
   const usageDayFee = (i, day) => { const pl = usagePlanOf(i), q = usageQtyOnDay(pl, day); return q > 0 ? (pl.unitFee * q) / uMonthDays(day) : 0; };
   const usageAllDayFee = (day) => U.instances.reduce((a, _, i) => a + usageDayFee(i, day), 0);
+  function usageMonthQty(pl, ym) {
+    if (pl.billing !== 'subscription') return 0;
+    if (!pl.since) return pl.qty;
+    const dim = uMonthDays(ym + '-01'), first = ym + '-01', last = ym + '-' + String(dim).padStart(2, '0');
+    if (pl.since <= first) return pl.qty;
+    if (pl.since > last) return pl.prevQty;
+    const daysBefore = +pl.since.slice(8) - 1;
+    return (daysBefore * pl.prevQty + (dim - daysBefore) * pl.qty) / dim;
+  }
   function usageMonthFee(i, ym) {
     const pl = usagePlanOf(i);
-    if (pl.billing !== 'subscription' || !(pl.unitFee > 0)) return 0;
-    if (!pl.since) return pl.unitFee * pl.qty;
-    const dim = uMonthDays(ym + '-01'), first = ym + '-01', last = ym + '-' + String(dim).padStart(2, '0');
-    if (pl.since <= first) return pl.unitFee * pl.qty;
-    if (pl.since > last) return pl.unitFee * pl.prevQty;
-    const daysBefore = +pl.since.slice(8) - 1, daysAt = dim - daysBefore;
-    return (pl.unitFee * (daysBefore * pl.prevQty + daysAt * pl.qty)) / dim;
+    return pl.unitFee * usageMonthQty(pl, ym);
   }
   const usageFees = (ym = U.latest.slice(0, 7)) => U.instances.reduce((a, _, i) => a + usageMonthFee(i, ym), 0);
   const usagePeriodFee = (startDi, endDi) => { let s = 0; for (let di = startDi; di <= endDi; di++) s += usageAllDayFee(uDate(U.first, di)); return s; };
@@ -7826,7 +8131,8 @@
     const name = S.usagePeriod === 'all' ? `all ${days} ${days === 1 ? 'day' : 'days'}` : days < per ? `the last ${per} days (${days} with data)` : `the last ${per} days`;
     // month to date; the projection's pace runs to the last complete day
     const dom = +U.latest.slice(8), dim = uMonthDays(U.latest), mStart = A - dom + 1, rateTo = partial ? A - 1 : A;
-    return { A, per, start, days, G, Mx, rows, tot, groups, prev, partial, name, dom, dim, mStart, rateTo, score: uFamScores() };
+    const plans = U.instances.map((_, i) => usagePlanOf(i));
+    return { A, per, start, days, G, Mx, rows, tot, groups, prev, partial, name, dom, dim, mStart, rateTo, score: uFamScores(), plans, hasFee: plans.some(p => p.unitFee) };
   }
   // Month-end pace: month to date + the daily pace × the days left (and the rest of today, while it's under way).
   // daily: the measure per day over all the data.
@@ -7841,15 +8147,16 @@
     const f = P.Mx.fmt, perDay = (v) => `${f(v)}/day`, noun = P.G.noun, cost = P.Mx === U_MEASURE.cost;
     const avg = P.Mx.get(P.tot) / P.days, fees = usageFees(), prev = P.prev ? P.Mx.get(P.prev) / P.days : 0;
     const pFirst = uDate(U.first, P.start), pLast = uDate(U.first, P.A);
-    const hasPlanSchedule = U.instances.some((_, i) => { const pl = usagePlanOf(i); return pl.billing === 'subscription' && pl.unitFee > 0 && !!pl.since && pl.prevQty !== pl.qty; });
-    const planChanged = U.instances.some((_, i) => { const pl = usagePlanOf(i); return pl.billing === 'subscription' && pl.unitFee > 0 && !!pl.since && pl.prevQty !== pl.qty && pl.since > pFirst && pl.since <= pLast; });
+    const scheduled = P.plans.filter(p => p.unitFee && p.since && p.prevQty !== p.qty);
+    const hasPlanSchedule = scheduled.length > 0;
+    const planChanged = scheduled.some(p => p.since > pFirst && p.since <= pLast);
     const pFee = hasPlanSchedule ? usagePeriodFee(P.start, P.A) : 0;
     const planPer = hasPlanSchedule ? pFee / P.days : fees / P.dim;
     const g = P.groups.filter((x) => P.Mx.get(x.a) > 0), mid = g[Math.floor(g.length / 2)];
     const list = [
       { v: 'off', label: 'Off (absolute values)', ok: true },
       { v: 'avg', label: 'Period daily average', ok: avg > 0, why: 'Nothing in this period', per: avg, def: `${perDay(avg)}, your daily average over ${P.name}` },
-      { v: 'plan', label: 'Plan budget', ok: cost && planPer > 0, why: !cost ? 'The plan budget is in dollars: switch the measure to API $' : 'Enter your subscriptions\' monthly fees under "Your plans" first', per: planPer, def: planChanged ? `${money(planPer)}/day average (${money(pFee)} pro-rated over ${P.name}, including plan-count changes)` : hasPlanSchedule ? `${money(planPer)}/day (${money(pFee)} over ${P.name})` : `${money(planPer)}/day: your subscriptions' ${money(fees)} a month ÷ ${P.dim} days` },
+      { v: 'plan', label: 'Plan budget', ok: cost && planPer > 0, why: !cost ? 'The plan budget is in dollars: switch the measure to API $' : P.hasFee ? 'No subscription fees for this period' : 'Enter your subscriptions\' monthly fees under "Your plans" first', per: planPer, def: planChanged ? `${money(planPer)}/day average (${money(pFee)} pro-rated over ${P.name}, including plan-count changes)` : hasPlanSchedule ? `${money(planPer)}/day (${money(pFee)} over ${P.name})` : `${money(planPer)}/day: your subscriptions' ${money(fees)} a month ÷ ${P.dim} days` },
       { v: 'prev', label: 'Previous period', ok: prev > 0, why: S.usagePeriod === 'all' ? 'All time has no previous period' : !P.prev ? `The data doesn't reach back to the ${P.per} days before` : 'Nothing in the previous period', per: prev, def: `${perDay(prev)}, your daily average in the ${P.per} days before these` },
       { v: 'top', label: `Top ${noun} (largest)`, ok: !!g[0], why: 'Nothing in this period', per: g[0] && P.Mx.get(g[0].a) / P.days, def: g[0] && `${perDay(P.Mx.get(g[0].a) / P.days)}, the daily average of ${g[0].label}, your largest ${noun}` },
       { v: 'median', label: `Median ${noun}`, ok: g.length >= 3, why: `Needs at least 3 ${noun}s in the period`, per: mid && P.Mx.get(mid.a) / P.days, def: mid && `${perDay(P.Mx.get(mid.a) / P.days)}, the daily average of ${mid.label}, the middle of your ${g.length} ${noun}s` },
@@ -7898,7 +8205,8 @@
       (P.G === U_GROUPS.project && U.projOff ? `${ref || pick.v !== 'off' ? '<br>' : ''}<b>Project names are off</b>, so everything shows as one. They're opt-in: on the Mac, run the collector with <code>--projects</code> (folder names only, never paths; names on its denylist and one-day folders are left out).` : '');
     P.ref = ref;
     P.colors = uColors(P.G, P.groups.map((x) => x.k));
-    usageTiles(P); usagePer(P); usageInsights(P); usageChart(P); usageTable(P); usagePlans(P); usageHeat(); usageNotes(P);
+    const summary = usagePlans(P);
+    usageTiles(P); usagePer(P); usageInsights(P, summary); usageChart(P); usageTable(P); usageWeeks(P); usageHeat(); usageNotes(P);
   }
 
   function usageTiles(P) {
@@ -7971,7 +8279,7 @@
 
   // Plain-English observations, the strongest few (at most 6), each only when it says something; the definition is in each
   // line's tooltip.
-  function usageInsights(P) {
+  function usageInsights(P, { fees, val, pace, prorated, untracked }) {
     const T = P.tot, out = [], A = P.A, add = (html, title) => out.push(`<li title="${esc(title)}">${html}</li>`);
     const byModel = uGroupBy(P.rows, U_GROUPS.model).sort((a, b) => b.a.cost - a.a.cost), month = uMonthName(U.latest).slice(0, 3);
     // a spike in the period (today's first: that's the runaway you can still stop)
@@ -7983,17 +8291,13 @@
         `Spike: a day's API $ over $5 and above the usual day + 2.5 standard deviations. The usual day is an exponentially weighted average of the days before it (α = 0.25) and the spread its weighted standard deviation (${money(big.sd)} before this day). A runaway agent or a heavy batch shows up this way.`);
     }
     // what the subscriptions are worth, and where the month is heading
-    const ms = Math.max(0, P.mStart), cost = (r) => r.cost, curYM = U.latest.slice(0, 7);
-    const subs = U.instances.map((_, i) => ({ i, plan: usagePlanOf(i), monthFee: usageMonthFee(i, curYM) })).filter((x) => x.plan.billing === 'subscription' && x.monthFee > 0);
-    if (subs.length) {
-      const on = new Set(subs.map((x) => x.i)), rows = U.rows.filter((r) => on.has(r.inst)), fees = subs.reduce((a, x) => a + x.monthFee, 0);
-      const val = uSum(rows, ms, A).cost, pace = usageProject(P, uDaily(rows, cost), val, uSum(rows, A, A).cost);
-      const prorated = subs.some((x) => Math.abs(x.monthFee - x.plan.fee) > 0.01);
+    const ms = Math.max(0, P.mStart), cost = (r) => r.cost;
+    if (fees > 0) {
       add(`Your subscriptions (${money(fees)}${prorated ? ' this month, pro-rated' : ' a month'}) have covered <b>${money(val)}</b> of API-equivalent use this month, <b>${uTimes(val / fees)}</b> their fees, and are on pace for <b>${money(pace)}</b> (${uTimes(pace / fees)}) by ${month} ${P.dim}.`,
-        `Plan value: the API-equivalent cost of what each subscription served this month ÷ its monthly fee (set plan counts, start dates and fees under "Your plans"). Pace: month to date + the daily pace × the days left, where ${U_PACE_DEF}.${subs.some((x) => U.instances[x.i].untracked) ? ' Antigravity\'s fee counts, its use can\'t be (no token counts yet).' : ''}`);
+        `Plan value: the API-equivalent cost of what each subscription served this month ÷ its monthly fee (set plan counts, start dates and fees under "Your plans"). Pace: month to date + the daily pace × the days left, where ${U_PACE_DEF}.${untracked ? ' A fee is included for a connection with no request history.' : ''}`);
     } else {
       const mtd = uSum(U.rows, ms, A).cost;
-      if (mtd > 0 && P.rateTo >= 2) add(`On pace for <b>${money(usageProject(P, uDaily(U.rows, cost), mtd, uSum(U.rows, A, A).cost))}</b> of API-equivalent use by ${month} ${P.dim} (${money(mtd)} so far).${U.instances.some((x, i) => usagePlanOf(i).billing === 'subscription') ? ' Enter your subscriptions\' fees under <b>Your plans</b> to see what they\'re worth.' : ''}`,
+      if (mtd > 0 && P.rateTo >= 2) add(`On pace for <b>${money(usageProject(P, uDaily(U.rows, cost), mtd, uSum(U.rows, A, A).cost))}</b> of API-equivalent use by ${month} ${P.dim} (${money(mtd)} so far).${!P.hasFee && P.plans.some(p => p.billing === 'subscription') ? ' Enter your subscriptions\' fees under <b>Your plans</b> to see what they\'re worth.' : ''}`,
         `Month-end pace: month to date + the daily pace × the days left, where ${U_PACE_DEF}.`);
     }
     if (A >= 13) {
@@ -8160,7 +8464,7 @@
       const m = r.di >= A - 6 ? w7 : r.di >= A - 13 && r.di <= A - 7 ? p7 : null; if (m) m.set(k, (m.get(k) || 0) + (Mx.get(r) || 0));
     }
     const via = (k) => {
-      if (G === U_GROUPS.instance) { const b = usagePlanOf(k).billing; return b === 'subscription' ? 'Subscription' : b === 'api' ? 'Pay as you go' : 'Unknown'; }
+      if (G === U_GROUPS.instance) { const b = P.plans[k].billing; return b === 'subscription' ? 'Subscription' : b === 'api' ? 'Pay as you go' : 'Unknown'; }
       const by = uGroupBy(P.rows.filter((r) => G.key(r) === k), model ? U_GROUPS.instance : U_GROUPS.model).sort((a, b) => b.a.req - a.a.req || b.a.turns - a.a.turns);
       return by.slice(0, 2).map((x) => x.label + (model && x.a.turns && !x.a.req ? ' (turns)' : '')).join(', ') + (by.length > 2 ? ` +${by.length - 2}` : '');
     };
@@ -8230,48 +8534,253 @@
   });
 
   // Your plans: per provider, how you pay, plan count (with optional start date) and unit monthly fee → what each month's use would have cost on the API.
+  for (const id of ['weekLab', 'weekSource']) $(id).addEventListener('change', () => { if (U) usageWeeks(usageCtx()); });
+  function usageWeeks(P) {
+    if (!PM?.weeklyPlanFit || !Object.keys(PLAN_CAT.plans || {}).length) {
+      $('weekFit').replaceChildren();
+      $('weekLab').disabled = $('weekSource').disabled = true;
+      $('weekNote').textContent = 'Weekly estimates are unavailable. Reload the page for the latest calculator and plan rates.';
+      return;
+    }
+    const src = $('weekSource'), chosen = $('weekLab').value, overview = chosen === 'all';
+    const days = Array.isArray(U.d.turnDays) ? U.d.turnDays.filter(r => Number.isInteger(r?.inst) && U.instances[r.inst]) : [];
+    src.options[0].disabled = !days.length;
+    if (src.options[0].disabled) src.value = 'scan';
+    const turns = src.value === 'turns';
+    const labs = overview ? PM.LAB_ORDER : [chosen];
+    const weekStart = d => uDate(d, -((new Date(d + 'T00:00Z').getUTCDay() + 6) % 7));
+    // Apply the same billing choice to each source. Only the scan has native Grok prices.
+    const nativeLab = { claudeAgent: 'anthropic', codex: 'openai', antigravity: 'google', grok: 'xai' };
+    const routes = U.instances.map((inst, i) => {
+      const billing = P.plans[i].billing;
+      const lab = billing !== 'api' && Object.hasOwn(nativeLab, inst.driver) ? nativeLab[inst.driver] : null;
+      return { lab, unknown: !!lab && billing === 'unknown' };
+    });
+    const first = days.reduce((min, r) => uValidIsoDay(r.d) && r.d < min ? r.d : min, U.first);
+    const cutoff = S.usagePeriod === 'all' ? first : uDate(U.latest, 1 - P.per);
+    const start = weekStart(cutoff < first ? first : cutoff), weeks = new Map();
+    // Only the scan supplies a continuous calendar. Earlier T3 weeks can be sparse.
+    const scanStart = weekStart(U.first);
+    for (let d = weekStart(U.latest); d >= start && d >= scanStart; d = uDate(d, -7)) weeks.set(d, new Map());
+    const bucket = (d, lab) => {
+      if (!labs.includes(lab) || !uValidIsoDay(d) || d < start || d > U.latest) return;
+      const monday = weekStart(d);
+      if (!weeks.has(monday)) weeks.set(monday, new Map());
+      const week = weeks.get(monday);
+      if (!week.has(lab)) week.set(lab, { scan: [], turns: [] });
+      return week.get(lab);
+    };
+    const scanDays = new Set(), seenTurns = new Set(days.filter(r => routes[r.inst].lab && r.lab === routes[r.inst].lab && r.lab !== 'xai').map(r => `${r.inst}:${r.d}`));
+    let unknown = 0, unknownReq = 0, unknownTurns = 0, missingDays = false;
+    for (const r of U.rows) {
+      const route = routes[r.inst], lab = route.lab;
+      if (!lab) continue;
+      const d = uDate(U.first, r.di), group = bucket(d, lab);
+      if (!group) continue;
+      const key = `${r.inst}:${d}`;
+      scanDays.add(key);
+      if (route.unknown) {
+        group.omitted = true;
+        if (!turns || !seenTurns.has(key)) { unknownReq += r.req; unknownTurns += r.turns; }
+        continue;
+      }
+      if (lab !== 'xai' && !seenTurns.has(key)) group.scanOnly = true;
+      const m = U.models[r.m];
+      group.scan.push({ family: PM.normalizeLab(m.lab) === lab ? m.aa : null, cost: r.cost, fromTurns: r.t });
+    }
+    // T3 turns reveal days missing from a connection's scan. Never add the
+    // two sources together, even when the scan covers only part of a week.
+    for (const r of days) {
+      const route = routes[r.inst];
+      if (r.lab !== route.lab || r.lab === 'xai') continue;
+      const group = bucket(r.d, r.lab);
+      if (!group) continue;
+      if (route.unknown) {
+        group.omitted = true;
+        if (turns || !scanDays.has(`${r.inst}:${r.d}`)) unknown += r.turns;
+      } else {
+        group.turns.push(r);
+        if (!scanDays.has(`${r.inst}:${r.d}`)) { group.missing = true; if (!turns) missingDays = true; }
+      }
+    }
+    const plans = Object.values(PLAN_CAT.plans).filter(p => labs.includes(p.lab) && !['retired','withdrawn','expired'].includes(p.status) && !/team|business/.test(p.id))
+      .sort((a, b) => (a.fee ?? Infinity) - (b.fee ?? Infinity));
+    const label = p => ({ claude_max_20x: 'Ultra', claude_max_5x: 'Max' })[p.id] || p.short || p.name;
+    const sources = Array.isArray(U.d.sources) ? U.d.sources : [];
+    const scan = sources.find(s => s?.id === 't3-usage-cache'), google = sources.find(s => s?.id === 'antigravity-db');
+    const googleGap = U.coverage.some(c => c.code === 'unreadable_history' || c.code === 'antigravity_without_counters');
+    const headings = overview ? ['Claude', 'OpenAI', 'Google', 'Grok'] : plans.map(p => `${esc(label(p))}<small>${p.fee == null ? 'Fee unknown' : money(p.fee) + '/mo'}</small>`);
+    let disagreement = false;
+    const plansByLab = new Map(labs.map(lab => [lab, plans.filter(p => p.lab === lab)]));
+    const ordered = [...weeks].sort(([a], [b]) => b.localeCompare(a));
+    const rows = ordered.map(([d, week]) => {
+      const end = uDate(d, 6), partial = d < first || end >= uTzDay(new Date(U.d.generatedAt), U.d.tz);
+      const cells = labs.map(lab => {
+        const { scan: requests, turns: native, omitted, missing, scanOnly } = week.get(lab) || {};
+        const preferTurns = turns && lab !== 'xai', source = lab === 'google' ? google : scan;
+        const labPlans = plansByLab.get(lab) || [];
+        const scanGap = missing || (lab === 'google' && googleGap) || !uValidIsoDay(source?.first) || !uValidIsoDay(source?.last) || d < source.first || end > source.last;
+        if (!requests?.length && !native?.length) return `<td colspan="${overview ? 1 : Math.max(1, labPlans.length)}">${omitted ? 'Billing unknown' : !preferTurns && scanGap ? 'Scan incomplete' : 'No records'}</td>`;
+        // Rate each source independently. A plan must cover both estimates,
+        // including model exclusions. Overlapping totals are never added.
+        const fallback = requests.some(r => r.fromTurns);
+        const selRows = preferTurns ? native : requests, othRows = preferTurns ? requests : native;
+        const fits = labPlans.map(plan => {
+          const fit = rows => rows.length ? PM.weeklyPlanFit(PLAN_CAT, plan, rows, subProfile) : null;
+          const selected = fit(selRows), other = fit(othRows);
+          const switched = other && (!selected || (!selected.excluded.length && (
+            (selected.pct == null && (other.pct != null || other.excluded.length)) ||
+            (overview && selected.pct <= 100 && other.pct > 100))));
+          const r = switched ? other : selected, cross = switched ? selected : other;
+          const load = Math.max(r.pct ?? 0, cross?.pct ?? 0);
+          const complete = [r, cross].every(s => !s || s.missing.every(m => m === 'unpriced'));
+          return { r, cross, switched, load, complete };
+        });
+        const eligible = fits.filter(({r, cross}) => !r.excluded.length && !cross?.excluded.length);
+        const priced = eligible.filter(({r}) => r.plan.fee != null && r.pct != null);
+        const full = priced.filter(x => x.complete);
+        const candidates = full.length ? full : priced;
+        const winner = candidates.find(x => x.load <= 100);
+        const cell = entry => {
+          const {r, cross, switched} = entry;
+          const mainOnly = switched ? !preferTurns : preferTurns;
+          const scanPartial = !mainOnly && scanGap;
+          const via = switched ? (mainOnly ? 'T3 ' : 'Scan ') : '';
+          const excl = r.excluded.length ? r.excluded : null;
+          const compare = cross?.pct != null && ((r.pct <= 100 && (missing || scanOnly || cross.pct > 100)) || (cross.pct > r.pct && PM.fmtPct(cross.pct) !== PM.fmtPct(r.pct)));
+          const warning = !cross || excl ? '' : cross.excluded.length ? '· Not included' : compare ? '≥' + PM.fmtPct(cross.pct) : r.pct != null && r.pct <= 100 && cross.missing.length ? '· Incomplete' : '';
+          const conflict = warning && (mainOnly ? 'Scan ' : 'T3 ') + warning;
+          const detail = conflict ? (cross.excluded.length ? cross.excluded : cross.missing).join(', ') : '';
+          const title = [via && (mainOnly ? 'Using T3 turns' : 'Using request scan'), r.meterLabel || r.meter, !mainOnly && fallback ? 'Request scan includes main-agent turns only' : '', r.hasSubagents ? 'Subagent usage is missing' : '', excl ? 'Not included on plan: ' + excl.join(', ') : '', r.missing.length ? 'Missing weekly rate or price for ' + r.missing.join(', ') : '', omitted ? 'Unknown billing omitted' : '', scanPartial ? 'Incomplete request history' : '', conflict, detail].filter(Boolean).join(' · ');
+          disagreement ||= !!conflict || !!via;
+          if (r.pct == null) return `<td${title ? ` title="${esc(title)}"` : ''}>${via}${excl ? 'Not included' : '—'}</td>`;
+          const gap = via || conflict || r.missing.length || excl || omitted || partial || scanPartial || fallback || r.hasSubagents || mainOnly;
+          const amount = via + (gap ? '≥' : '≈') + PM.fmtPct(r.pct);
+          const margin = conflict || (excl ? 'Not included' : r.pct > 100 ? PM.fmtPct(r.pct - 100) + ' over' : (gap ? '≤' : '') + PM.fmtPct(100 - r.pct) + ' left');
+          const headline = overview ? esc(label(r.plan)) + ' · ' + amount : amount;
+          const higher = overview && !winner && eligible.find(x => !x.complete && x.load <= 100 && x.r.plan.fee > r.plan.fee);
+          const extra = higher ? `<small>${esc(label(higher.r.plan))}${higher.load ? ' ≥' + PM.fmtPct(higher.load) : ''} · Incomplete</small>` : '';
+          return `<td title="${esc(title)}"${!gap && entry === winner ? ' class="fits"' : ''}>${headline}<small>${margin}</small>${extra}</td>`;
+        };
+        if (!overview) return fits.map(cell).join('') || '<td>No plans</td>';
+        if (!candidates.length) {
+          const unpriced = [...requests, ...native].every(u => !u.family || !(u.cost > 0));
+          return `<td>${fits.length && !eligible.length ? 'Not included' : unpriced ? 'Unpriced' : 'No rate'}</td>`;
+        }
+        return cell(winner || candidates.reduce((a, b) => a.load < b.load ? a : b));
+      });
+      return `<tr><th scope="row">${esc(fmtDay(d, true))}${partial ? '<small>Partial week</small>' : ''}</th>${cells.join('')}</tr>`;
+    });
+    $('weekFit').innerHTML = `<thead><tr><th>Week of</th>${headings.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody>`;
+    const notes = [];
+    if (unknown) notes.push(`${uPl(unknown, 'T3 turn')} omitted for unknown billing. Choose Subscription in Your plans to count covered turns.`);
+    if (disagreement) notes.push('Source labels flag higher estimates or gaps in coverage. T3 turns and scanned requests may overlap and are never added.');
+    if (ordered.at(-1)?.[0] < scanStart) notes.push('Before the request scan began, only weeks with recorded turns are shown.');
+    if (missingDays) notes.push('Some request history is missing on days with T3 turns. Affected weeks show a lower bound.');
+    if (unknownReq + unknownTurns) notes.push(`${uReqs(unknownReq, unknownTurns)} omitted for unknown billing. Choose Subscription in Your plans to count covered usage.`);
+    if (overview) notes.push('Plans with full rates come first. See the lowest fee covering both estimates, or the closest tier. Pick a lab for every plan.');
+    notes.push(`Monday–Sunday in ${U.d.tz}. Share of the busiest weekly limit, including Fable’s cap. ≥ means at least, ≤ at most. Resets and short-term limits vary.`);
+    if (turns && chosen !== 'xai') notes.push('T3 counts main turns only. Compare the request scan before downgrading.');
+    if (labs.includes('xai') || (!turns && chosen !== 'google')) notes.push(`${turns ? 'Grok' : 'Claude, OpenAI and Grok'} requests through ${scan?.last || 'unknown'}.`);
+    if (!turns && labs.includes('google')) notes.push(`Google requests through ${google?.last || 'unknown'}. ${googleGap ? 'Some history is missing. ' : ''}Main turns fill gaps and can omit subagents.`);
+    notes.push(`Rates as of ${PLAN_CAT.catalogDate || 'unknown'} (${PM.DATA_SOURCE_LABELS[subProfile.source] || 'Combined'}). A dash means no weekly rate.`);
+    $('weekNote').textContent = notes.join(' ');
+  }
   function usagePlans(P) {
     const A = P.A, ms = Math.max(0, P.mStart), curYM = U.latest.slice(0, 7);
     const pmFirst = new Date(Date.UTC(+U.latest.slice(0, 4), +U.latest.slice(5, 7) - 2, 1)).toISOString().slice(0, 10);
     const pmYM = pmFirst.slice(0, 7), pmStart = uIdx(U.first, pmFirst), pmEnd = pmStart + uMonthDays(pmFirst) - 1;
     const hasPrev = pmStart >= 0 && pmEnd >= pmStart && pmEnd < P.mStart, pmName = uMonthName(pmFirst).slice(0, 3);
-    const opts = (cur) => `<option value=""${cur ? '' : ' selected'}>— pick —</option>` + PLANS.map(([g, ps]) => `<optgroup label="${esc(g)}">${ps.map(([n, p]) => `<option value="${esc(n)}"${n === cur ? ' selected' : ''}>${esc(n)} — $${p}</option>`).join('')}</optgroup>`).join('') + `<option value="custom"${cur === 'custom' ? ' selected' : ''}>Custom fee</option>`;
+    // Suggestions belong in the picker only. A shared subscription may have several routes.
+    const opts = (cur, i, linked) => {
+      const label = U.instances[i].label.toLowerCase();
+      const hint = !cur && !linked && (U_PLANS.filter(([n]) => label.includes(n.toLowerCase())).sort((a, b) => b[0].length - a[0].length)[0]
+        || (S.plan !== DEFAULT_STATE.plan && U_PLANS.find(([n, , lab]) => n === S.plan && lab && (lab === U.instLab[i] || (lab === 'xai' && U.instLab[i] === 'spacexai')))));
+      return `<option value=""${cur ? '' : ' selected'}>${hint ? esc(hint[0]) + '?' : '— pick —'}</option>` + PLANS.map(([g, ps]) => `<optgroup label="${esc(g)}">${ps.map(([n, p]) => `<option value="${esc(n)}"${n === cur ? ' selected' : ''}>${esc(n)} — $${p}</option>`).join('')}</optgroup>`).join('') + `<option value="custom"${cur === 'custom' ? ' selected' : ''}>Custom fee</option>`;
+    };
     const colors = uColors(U_GROUPS.instance, U.instances.map((_, i) => i).sort((a, b) => uSum(U.rows.filter((r) => r.inst === b)).cost - uSum(U.rows.filter((r) => r.inst === a)).cost));
+    const { plans } = P;
+    const days = Array.from({ length: U.n }, (_, i) => uDate(U.first, i));
+    const remaining = Array.from({ length: P.dim - P.dom }, (_, i) => uDate(U.latest, i + 1));
+    const curFirst = curYM + '-01', curLast = curYM + '-' + String(P.dim).padStart(2, '0');
+    let prorated = false, untracked = false;
+    const turnInsts = new Set((Array.isArray(U.d.turnDays) ? U.d.turnDays : []).filter(r => Number.isInteger(r?.inst)).map(r => r.inst));
     let fees = 0, subVal = 0, subProj = 0, paid = 0, prevFees = 0, prevSubVal = 0, prevPaid = 0;
     // every provider in the data, used or not (and Antigravity, even when none of its use was found)
     const body = U.instances.map((inst, i) => {
-      const rows = U.rows.filter((r) => r.inst === i), pl = usagePlanOf(i), mtd = uSum(rows, ms, A).cost, none = inst.untracked;
-      const curFee = usageMonthFee(i, curYM), prevFee = hasPrev ? usageMonthFee(i, pmYM) : 0;
-      const prevSpend = hasPrev ? uSum(rows, pmStart, pmEnd).cost : 0;
-      const proj = usageProject(P, uDaily(rows, (r) => r.cost), mtd, uSum(rows, A, A).cost);
-      const sub = pl.billing === 'subscription', seen = rows.reduce((a, r) => a + r.turns, 0);
-      if (sub && curFee > 0) { fees += curFee; subVal += mtd; subProj += proj; } else if (pl.billing === 'api') paid += mtd;
-      if (hasPrev) {
-        if (sub && prevFee > 0) { prevFees += prevFee; prevSubVal += prevSpend; }
-        else if (pl.billing === 'api') prevPaid += prevSpend;
+      const rows = U.rows.filter(r => r.inst === i), pl = plans[i], sub = pl.billing === 'subscription';
+      // A fee-free route shares an active subscription on the same provider.
+      const payers = pl.unitFee ? [pl] : plans.filter((p, j) => p.unitFee && inst.driver && U.instances[j].driver === inst.driver);
+      const linked = sub && payers.length > 0;
+      const covered = day => usageQtyOnDay(pl, day) > 0 && payers.some(p => usageQtyOnDay(p, day) > 0);
+      const counted = linked ? rows.filter(r => covered(days[r.di])) : rows;
+      const mtd = uSum(counted, ms, A).cost;
+
+      const turnOnly = !inst.untracked && !rows.length && turnInsts.has(i), none = inst.untracked || turnOnly;
+      const curQty = usageMonthQty(pl, curYM), curFee = pl.unitFee * curQty, prevFee = hasPrev ? pl.unitFee * usageMonthQty(pl, pmYM) : 0;
+      const midMonth = pl.unitFee > 0 && !!pl.since && pl.prevQty !== pl.qty && pl.since > curFirst && pl.since <= curLast;
+      const prevSpend = hasPrev ? uSum(counted, pmStart, pmEnd).cost : 0;
+      const horizon = linked ? { ...P, dim: P.dom + remaining.filter(covered).length, partial: P.partial && covered(U.latest) } : P;
+      const proj = usageProject(horizon, uDaily(counted, r => r.cost), mtd, uSum(counted, A, A).cost);
+      const seen = rows.reduce((a, r) => a + r.turns, 0);
+      if (linked) {
+        fees += curFee; subVal += mtd; subProj += proj;
+        prevFees += prevFee; prevSubVal += prevSpend;
+        prorated ||= midMonth;
+        untracked ||= none && curFee > 0;
+      } else if (pl.billing === 'api') {
+        paid += mtd; prevPaid += prevSpend;
       }
-      const value = none ? '<span class="note">not counted</span>' : sub ? (curFee > 0 ? `<b>${uTimes(mtd / curFee)}</b> your fee` : '<span class="note">enter the fee</span>') : pl.billing === 'api' ? `paid ≈ ${money(mtd)}` : '<span class="note">set the billing</span>';
-      const showChange = sub && (pl.qty > 1 || !!pl.since);
-      const chgHtml = showChange ? `<div class="u-chg"><span>since</span><input type="date" data-f="since" value="${esc(pl.since)}" title="Date this plan count started (leave blank to apply to all months)" /><span>was</span><input type="number" data-f="prevQty" min="0" max="99" step="1" value="${pl.prevQty}" title="Number of plans before that date" /><span>×</span></div>` : '';
-      const feeNote = sub && (pl.qty > 1 || (pl.since && Math.abs(curFee - pl.unitFee) > 0.01))
-        ? ` <span class="note" title="${esc(Math.abs(curFee - pl.fee) > 0.01 ? `Pro-rated for ${uMonthName(U.latest)}: ${money(curFee)}` : `${pl.qty} × ${money(pl.unitFee)} = ${money(curFee)}/mo`)}">= ${money(curFee)}</span>` : '';
-      const prevTip = !hasPrev ? '' : none ? 'No token counts found' : sub && prevFee > 0
-        ? `${pmName}: ${money(prevSpend)} API-equiv ÷ ${money(prevFee)} fee${pl.since && pl.since.startsWith(pmYM) ? ` (pro-rated from ${pl.since}: ${pl.prevQty}× → ${pl.qty}×)` : ''}`
-        : `${pmName}: ${money(prevSpend)}`;
-      const prevCell = hasPrev ? `<td class="n" title="${esc(prevTip)}">${none ? '—' : `${money(prevSpend)}${sub && prevFee > 0 ? ` <span class="note">${uTimes(prevSpend / prevFee)}</span>` : ''}`}</td>` : '';
-      return `<tr data-inst="${esc(inst.id)}"><td><i style="background:${colors.get(i)}"></i>${esc(inst.label || inst.id)}${none ? `<span class="u-why">No Antigravity token counts were found on the Mac, so its use isn't counted${seen ? ` (${esc(uPl(seen, 'turn'))} seen)` : ''}; its fee still counts in the totals.</span>` : ''}</td>
+      const shared = linked && !pl.unitFee && (mtd > 0 || covered(U.latest));
+      const value = none ? '<span class="note">not counted</span>' : sub ? (curFee > 0 ? `<b>${uTimes(mtd / curFee)}</b> your fee` : shared ? '<span class="note">Shared fee</span>' : linked || curQty === 0 ? '<span class="note">No active plan</span>' : '<span class="note">enter the fee</span>') : pl.billing === 'api' ? `paid ≈ ${money(mtd)}` : '<span class="note">set the billing</span>';
+      const chgHtml = sub ? `<div class="u-chg"><span>since</span><input type="date" data-f="since" value="${esc(pl.since)}" title="Date this plan count started (leave blank to apply to all months)" /><span>was${pl.inferPrev ? ' (auto)' : ''}</span><input type="number" data-f="prevQty" aria-label="Previous count" min="0" max="99" step="1" value="${pl.prevQty}" title="Number of plans before that date. Edit to keep it fixed when the current count changes." /><span>×</span></div>` : '';
+      const feeNote = sub && (pl.qty !== 1 || (pl.since && Math.abs(curFee - pl.unitFee) > 0.01))
+        ? ` <span class="note" title="${esc(midMonth ? `Pro-rated for ${uMonthName(U.latest)}: ${money(curFee)}` : `${curQty} × ${money(pl.unitFee)} = ${money(curFee)}/mo`)}">= ${money(curFee)}</span>` : '';
+      const why = inst.untracked ? `No Antigravity token counts found${seen ? ` (${uPl(seen, 'turn')} seen)` : ''}. Any fee still counts.` : 'T3 turns only. No request history for the monthly totals.';
+      const observed = (amount, start, end) => counted.length === rows.length ? amount : uSum(rows, start, end).cost;
+      const prevTotal = hasPrev && !none ? observed(prevSpend, pmStart, pmEnd) : 0;
+      const prevTip = !hasPrev ? '' : none ? why : sub && prevFee > 0
+        ? `${pmName}: ${money(prevSpend)} covered use ÷ ${money(prevFee)} fee${pl.since && pl.since.startsWith(pmYM) ? ` (pro-rated from ${pl.since}: ${pl.prevQty}× → ${pl.qty}×)` : ''}`
+        : `${pmName}: ${money(prevTotal)}`;
+      // Keep all observed use visible without treating time outside the plan as a paid API bill.
+      const spend = (amount, total, fee = 0) => {
+        if (none) return '—';
+        const ratio = fee > 0 ? ` <span class="note">${uTimes(amount / fee)}</span>` : '';
+        const outside = total - amount > 1e-6 ? `<span class="u-why" title="Billing unknown. Only covered dates count toward plan value and pace.">${money(total - amount)} outside plan</span>` : '';
+        return money(total) + ratio + outside;
+      };
+      const prevCell = hasPrev ? `<td class="n" title="${esc(prevTip)}">${spend(prevSpend, prevTotal, prevFee)}</td>` : '';
+      return `<tr data-inst="${esc(inst.id)}"><td><i style="background:${colors.get(i)}"></i>${esc(inst.label || inst.id)}${none ? `<span class="u-why">${esc(why)}</span>` : ''}</td>
         <td><select data-f="billing" title="How you pay for this provider"><option value="subscription"${sub ? ' selected' : ''}>Subscription</option><option value="api"${pl.billing === 'api' ? ' selected' : ''}>Pay as you go</option><option value="unknown"${pl.billing === 'unknown' ? ' selected' : ''}>Unknown</option></select></td>
-        <td>${sub ? `<select data-f="plan" title="${pl.guessed ? 'Guessed from the provider\'s name or your Subscription math plan: pick yours' : 'Your plan with this provider'}">${opts(pl.plan)}</select>${pl.guessed ? ' <span class="note" title="Guessed: pick your plan to confirm">?</span>' : ''}${chgHtml}` : '<span class="note">—</span>'}</td>
-        <td class="n">${sub ? `<input type="number" data-f="qty" min="1" max="99" step="1" value="${pl.qty}" title="Number of identical subscriptions on this provider (set > 1 to record when a second plan started)" />` : ''}</td>
+        <td>${sub ? `<select data-f="plan" title="Select a plan to count its fee. A question mark indicates a suggestion.">${opts(pl.plan, i, linked)}</select>${chgHtml}` : '<span class="note">—</span>'}</td>
+        <td class="n">${sub ? `<input type="number" data-f="qty" aria-label="Current count" min="0" max="99" step="1" value="${pl.qty}" title="Plan count from the chosen date. Set zero when paid access ends." /><div class="u-chg"><label>Next <input type="number" data-f="nextQty" aria-label="Next month scenario count" min="0" max="99" step="1" value="${pl.nextQty ?? ''}" placeholder="Auto" title="Override next month’s count for the whole month. Clear to use the schedule." /></label></div>` : ''}</td>
         <td class="n">${sub ? `$<input type="number" data-f="fee" min="0" step="1" value="${pl.unitFee}" title="Monthly fee per subscription in US dollars" />${feeNote}` : ''}</td>
-        ${prevCell}<td class="n">${none ? '—' : money(mtd)}</td><td class="n" title="${none ? 'No Antigravity token counts were found on the Mac' : sub ? `API-equivalent so far this month ÷ ${money(curFee)} this month` : pl.billing === 'api' ? 'Pay as you go: the bill is about the API-equivalent cost (list prices, before any discounts)' : 'Set the billing to see what it\'s worth'}">${value}</td>
+        ${prevCell}<td class="n">${spend(mtd, none ? 0 : observed(mtd, ms, A))}</td><td class="n" title="${none ? esc(why) : sub ? (curFee > 0 ? `Covered use worth ${money(mtd)} at API prices ÷ ${money(curFee)} this month` : shared ? 'Counted under its shared subscription fee in the total' : linked || curQty === 0 ? 'No active subscription for these dates' : 'Enter the subscription fee to see what it\'s worth') : pl.billing === 'api' ? 'Pay as you go: the bill is about the API-equivalent cost (list prices, before any discounts)' : 'Set the billing to see what it\'s worth'}">${value}</td>
         <td class="n">${none ? '—' : `${money(proj)}${sub && curFee > 0 ? ` <span class="note">${uTimes(proj / curFee)}</span>` : ''}`}</td></tr>`;
     }).join('');
     const prevFootSub = hasPrev ? `<td class="n" title="${esc(prevFees ? `${pmName} subscriptions: ${money(prevSubVal)} API-equiv ÷ ${money(prevFees)} fees` : '')}">${prevFees ? `${money(prevSubVal)} <span class="note">${uTimes(prevSubVal / prevFees)}</span>` : ''}</td>` : '';
     const prevFootPaid = hasPrev ? `<td class="n">${prevPaid ? money(prevPaid) : ''}</td>` : '';
-    $('usagePlanTable').innerHTML = `<thead><tr><th>Provider</th><th title="Subscriptions are a flat fee; pay-as-you-go providers bill the tokens">Billing</th><th>Plan</th><th class="n" title="Number of subscriptions on this provider">Qty</th><th title="Monthly fee per subscription in US dollars (with combined total when Qty > 1)">Fee / mo</th>${hasPrev ? `<th class="n" title="Full previous calendar month (${esc(uMonthName(pmFirst))}), pro-rated if plan count changed mid-month">${esc(pmName)}</th>` : ''}<th title="API-equivalent cost so far this month">This month</th><th title="For subscriptions: API-equivalent this month ÷ fee; for pay as you go: what you've spent">Value</th><th title="${esc(`Month to date + the daily pace × the days left, where ${U_PACE_DEF}`)}">Month-end pace</th></tr></thead><tbody>${body}</tbody>` +
-      `<tfoot><tr><td colspan="4">${fees ? 'All subscriptions' : 'No subscription fees entered yet'}</td><td class="n">${fees ? money(fees) : ''}</td>${prevFootSub}<td class="n">${fees ? money(subVal) : ''}</td><td class="n">${fees ? `<b>${uTimes(subVal / fees)}</b> your fees` : ''}</td><td class="n">${fees ? `${money(subProj)} <span class="note">${uTimes(subProj / fees)}</span>` : ''}</td></tr>` +
+    const nextMonth = uDate(curYM + '-01', P.dim);
+    let runRate = 0, next = 0, without = 0, openAI = 0;
+    plans.forEach((pl, i) => {
+      if (!pl.unitFee) return;
+      const now = pl.unitFee * usageQtyOnDay(pl, U.latest);
+      const forecast = pl.unitFee * (pl.nextQty ?? usageMonthQty(pl, nextMonth.slice(0, 7)));
+      runRate += now;
+      next += forecast;
+      const plan = U_PLANS.find(([name]) => name === pl.plan), inst = U.instances[i];
+      if (plan ? plan[2] === 'openai' : ['codex', 'codex_lean'].includes(inst.driver || inst.id)) openAI += now;
+      else without += forecast;
+    });
+    const month = esc(uMonthName(nextMonth)), diff = Math.round((next - runRate) * 100) / 100;
+    const compare = openAI ? `<br><span class="inline-options u-per">${month}
+      <span title="Keep the current OpenAI subscriptions for the full month">With current OpenAI <b>${uFee(without + openAI)}</b></span>
+      <span title="Keep the same forecast for all other subscriptions">Without OpenAI <b>${uFee(without)}</b></span></span>` : '';
+    $('usageScenario').innerHTML = `Monthly fees entered · ${uFee(runRate)} as of ${esc(fmtDay(U.latest, true))} · ${uFee(next)} for ${month} (${uFee(Math.abs(diff))} ${diff > 0 ? 'more' : diff < 0 ? 'less' : 'change'}).${compare}<br>“Since” prorates the fee. A blank date applies the same count to all months. “Next” overrides one month only.${openAI ? ' The comparison uses today’s OpenAI count or zero.' : ''} For a shared plan, enter the fee once per provider.`;
+    $('usagePlanTable').innerHTML = `<thead><tr><th>Provider</th><th title="Subscriptions are a flat fee; pay-as-you-go providers bill the tokens">Billing</th><th>Plan</th><th class="n" title="Number of subscriptions on this provider">Qty</th><th title="Monthly fee per subscription in US dollars (with combined total when Qty > 1)">Fee / mo</th>${hasPrev ? `<th class="n" title="Full previous calendar month (${esc(uMonthName(pmFirst))}), pro-rated if plan count changed mid-month">${esc(pmName)}</th>` : ''}<th title="API-equivalent cost so far this month">This month</th><th title="For subscriptions: API-equivalent this month ÷ fee; for pay as you go: what you've spent">Value</th><th title="${esc(`Month to date + the daily pace × the days left, where ${U_PACE_DEF}. For paid plans only covered dates count.`)}">Month-end pace</th></tr></thead><tbody>${body}</tbody>` +
+      `<tfoot><tr><td colspan="4">${fees ? 'All subscriptions' : P.hasFee ? 'No subscription fees this month' : 'No subscription fees entered yet'}</td><td class="n">${fees ? money(fees) : ''}</td>${prevFootSub}<td class="n">${fees ? money(subVal) : ''}</td><td class="n">${fees ? `<b>${uTimes(subVal / fees)}</b> your fees` : ''}</td><td class="n">${fees ? `${money(subProj)} <span class="note">${uTimes(subProj / fees)}</span>` : ''}</td></tr>` +
       (paid || prevPaid ? `<tr><td colspan="5">Pay as you go</td>${prevFootPaid}<td class="n">${money(paid)}</td><td class="n">paid ≈ ${money(paid)}</td><td></td></tr>` : '') + '</tfoot>';
+    return { fees, val: subVal, pace: subProj, prorated, untracked };
   }
   $('usagePlanTable').addEventListener('change', (e) => {
     const t = e.target, id = t.closest('tr')?.dataset.inst, f = t.dataset.f; if (!id || !f) return;
@@ -8280,29 +8789,45 @@
     const rawMap = S.usagePlans && typeof S.usagePlans === 'object' && !Array.isArray(S.usagePlans) ? S.usagePlans : null;
     const rawCur = rawMap && Object.hasOwn(rawMap, id) ? rawMap[id] : null;
     const cur = { ...(rawCur && typeof rawCur === 'object' && !Array.isArray(rawCur) ? rawCur : {}) };
+    const inferPrev = prev?.inferPrev;
+    if (inferPrev && cur.inferPrev == null) delete cur.prevQty; // Legacy placeholder, not an edited count.
     if (f === 'billing') cur.billing = t.value;
     else if (f === 'plan') { cur.plan = t.value; const p = U_PLANS.find(([n]) => n === t.value); cur.fee = p ? p[1] : t.value ? cur.fee ?? prev?.unitFee ?? 0 : 0; }
-    else if (f === 'qty') {
-      const q = Math.max(1, Math.min(99, Math.round(+t.value || 1)));
-      cur.qty = q;
-      if (q > 1 && cur.prevQty == null) cur.prevQty = prev?.qty && prev.qty < q ? prev.qty : 1;
-      if (q === 1 && !cur.since) delete cur.prevQty;
+    else if (f === 'nextQty') {
+      const n = uNum(t.value);
+      if (Number.isFinite(n)) {
+        cur.nextFrom = U.latest.slice(0, 7);
+        cur.nextQty = Math.max(0, Math.min(99, Math.round(n)));
+      } else {
+        delete cur.nextFrom;
+        delete cur.nextQty;
+      }
+    } else if (f === 'qty') {
+      const n = uNum(t.value);
+      cur.qty = Number.isFinite(n) ? Math.max(0, Math.min(99, Math.round(n))) : (prev?.qty ?? 1);
+      if (inferPrev && cur.qty !== prev.qty) {
+        // Remember the original quantity regardless of whether the date was entered first.
+        if (cur.prevQty == null || (prev.qty > prev.prevQty && cur.qty <= prev.prevQty)) cur.prevQty = prev.qty;
+        cur.inferPrev = true;
+      }
     } else if (f === 'since') {
       if (uValidIsoDay(t.value)) {
         cur.since = t.value;
-        if (cur.prevQty == null) cur.prevQty = (cur.qty ?? prev?.qty ?? 1) > 1 ? 1 : 0;
+        cur.inferPrev = inferPrev;
       } else {
         delete cur.since;
-        delete cur.prevQty;
+        if (inferPrev) { delete cur.prevQty; delete cur.inferPrev; }
       }
     } else if (f === 'prevQty') {
       cur.prevQty = Math.max(0, Math.min(99, Math.round(+t.value || 0)));
+      cur.inferPrev = false;
     } else {
       cur.fee = Math.max(0, Math.min(100000, +t.value || 0));
       if (U_PLANS.find(([n]) => n === cur.plan)?.[1] !== cur.fee) cur.plan = cur.plan || cur.fee ? 'custom' : '';
     }
-    if (f !== 'plan' && cur.plan == null && prev) { cur.plan = prev.plan; cur.fee ??= prev.unitFee; }
     S.usagePlans = { ...S.usagePlans, [id]: cur }; save(); renderUsage();
+    const row = [...$('usagePlanTable').querySelectorAll('[data-inst]')].find(r => r.dataset.inst === id);
+    row?.querySelector(`[data-f="${f}"]`)?.focus({ preventScroll: true });
   });
 
   // When you work: requests (or API $) per weekday and hour, all time, one hue from faint to strong. In API $, an hour that
@@ -8401,7 +8926,6 @@
   let usageW = 0;
   new ResizeObserver(() => { const w = $('usageCard').clientWidth; if (w !== usageW) { usageW = w; if (U) renderUsage(); } }).observe($('usageCard'));
   new MutationObserver(() => { if (U) renderUsage(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (U) renderUsage(); });
   { // URL overrides for the card's own settings (e.g. ?usagePeriod=90&usageRel=avg); not the key, which only comes by #usage=
     const q = new URLSearchParams(location.search);
     for (const k of ['usagePeriod', 'usageMetric', 'usageGroup', 'usageRel', 'usageCols', 'usageAs', 'usageHeat']) if (q.get(k) && !(q.get(k) in Object.prototype)) S[k] = q.get(k);
@@ -8534,7 +9058,7 @@
     if ([S.x, S.y].includes('myUsageCostPerTurn') && m.myUsageCostPerTurn != null) {
       const med = m.myUsageMedianTurn != null ? ` · median ${money(m.myUsageMedianTurn)}` : '';
       const rng = Array.isArray(m.myUsageRange) ? ` · ${fmtDay(m.myUsageRange[0])}–${fmtDay(m.myUsageRange[1])}` : '';
-      turnNoteParts.push(`Your T3 Code usage: avg ${money(m.myUsageCostPerTurn)}/turn API${med}${m.myUsageTurns ? ` · ${count(m.myUsageTurns)} turns` : ''}${rng}`);
+      turnNoteParts.push(`Your T3 Code usage · mean ${money(m.myUsageMeanTurn)}/turn API${med}${m.myUsageTurns ? ` · ${count(m.myUsageTurns)} turns` : ''}${rng}`);
     }
     const turnFootHtml = turnNoteParts.map((s) => `<div class="t-foot">${esc(s)}</div>`).join('');
     // the rows the comparison already shows (in its "This" column) aren't repeated below it
@@ -9046,13 +9570,14 @@
   fixMixState(); applyBasis();
   renderGradeTable(); renderMix();
   if (qp.get('fullFrontier')) S.fullFrontier = qp.get('fullFrontier') === '1';
+  for (const k of ['tierRing', 'tierHalf', 'changeFront']) if (qp.has(k)) S[k] = qp.get(k) === '1';
   if (qp.get('valueFront')) S.valueFront = qp.get('valueFront') === '1';
   if (qp.get('shortEffort')) { S.shortEffort = qp.get('shortEffort') === '1'; S.shortEffortTouched = true; }
   if (['auto', 'on', 'off'].includes(qp.get('extWithFamily'))) S.extWithFamily = qp.get('extWithFamily');
   if (qp.get('wide')) S.wide = qp.get('wide') === '1';
-  for (const k of ['valueAsX', 'valueAsY', 'valueVsX', 'valueVsY', 'nameAt']) if (qp.get(k)) S[k] = qp.get(k);
+  for (const k of ['valueAsX', 'valueAsY', 'valueVsX', 'valueVsY', 'nameAt', 'changeLabels', 'changeAsX', 'changeAsY', 'curve', 'valueStyle', 'autoLight', 'autoDark']) if (qp.get(k)) S[k] = qp.get(k);
   if (qp.get('smallCaps')) S.smallCaps = qp.get('smallCaps') === '1';
-  for (const k of ['tallRatio', 'autoBestPct', 'autoBasePts']) if (qp.get(k)) S[k] = Number(qp.get(k));
+  for (const k of ['tallRatio', 'autoBestPct', 'autoBasePts', 'rangeAlpha', 'tierPct']) if (qp.get(k)) S[k] = Number(qp.get(k));
   if (qp.get('autoBasePts') && Number.isFinite(S.autoBasePts)) S.autoPts = { ...S.autoPts, [qp.get('y') || S.y]: S.autoBasePts };
   for (const k of ['autoBest', 'autoBase']) if (qp.get(k)) S[k] = qp.get(k) === '1';
   if (qp.get('lineStyle')) S.connect = qp.get('lineStyle') !== 'off'; // ?lineStyle=off|solid|dashed|dotted
@@ -9074,6 +9599,9 @@
     $('costBasisSeg')?.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-cost]'); if (!btn) return;
       const target = btn.dataset.cost;
+      if (target === 'myUsageCostPerTurn' && !usageCred) {
+        $('usageCard').open = true; $('usagePaste').focus(); return;
+      }
       if (!PM.isPriceEligibleAxis(target) || !METRICS[target]) return;
       if (subAxisKey(S.x) || PM.LEGACY_AXES.has(S.x)) {
         S.x = target;
@@ -9123,11 +9651,11 @@
     $('sourceChips')?.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-source]'); if (!b) return;
       subProfile.source = PM.DATA_SOURCES.includes(b.dataset.source) ? b.dataset.source : 'auto';
-      saveSubProfile(); render();
+      saveSubProfile(); render(); renderUsage();
     });
     $('estToggle').addEventListener('change', (e) => {
       subProfile.estimate = !!e.target.checked;
-      saveSubProfile(); render();
+      saveSubProfile(); render(); renderUsage();
     });
     const openTasksView = (moveFocus) => {
       subTasksOpen = true;

@@ -241,14 +241,14 @@
       ? opts.source
       : (DATA_SOURCES.includes(profile?.source) ? profile.source : 'auto');
 
-    if (!(apiCost > 0) || !Number.isFinite(apiCost)) {
-      return {
-        mode, omitted: true, status: 'unavailable_cost', reasonCode: 'unavailable_cost',
-        shortReason: 'Unavailable task cost',
-        reason: 'Task API cost is missing or unavailable for this benchmark basis',
-        val: null, lane: null, comparable: false, poolKey: null, weeklyPoolKey: null,
-      };
-    }
+    const unavailable = Number.isFinite(apiCost) && apiCost > 0 ? null : {
+      mode, omitted: true, status: 'unavailable_cost', reasonCode: 'unavailable_cost',
+      shortReason: 'Unavailable task cost',
+      reason: 'Task API cost is missing or unavailable for this benchmark basis',
+      val: null, lane: null, comparable: false, poolKey: null, weeklyPoolKey: null,
+    };
+    // Recorded usage can rule out a subscription even when no cost was reported.
+    if (unavailable && (!opts.checkEligibility || mode === 'api')) return unavailable;
 
     if (mode === 'api') {
       return {
@@ -318,6 +318,7 @@
       };
     }
 
+    if (unavailable) return unavailable;
     const allowEstimates = profile?.estimate !== undefined ? !!profile.estimate : PUBLIC_DEFAULT_ESTIMATES;
     const estimate = row.priceEstimate;
     const weeklyAvailable = row.allowanceWk > 0 && row.period === 'week' && row.pool && !['unknown_pool','unclassified_pool'].includes(row.pool);
@@ -465,6 +466,48 @@
       evidence: row.evidence,
       caveat: row.evidence?.caveat || null,
       note: row.evidence?.note || null,
+    };
+  }
+
+  // Replay one lab's recorded usage against one subscription. Families sharing
+  // a meter add up. Independent meters (e.g. Gemini Pro and Fast) each get 100%.
+  function weeklyPlanFit(catalog, plan, usage, { source = 'auto', estimate = true, now } = {}) {
+    if (!plan?.lab || !plan.id || !Array.isArray(usage)) {
+      return { plan: plan || null, pct: null, meter: null, meterLabel: null, hasSubagents: false, missing: [], excluded: [], fits: null };
+    }
+    const profile = { plans: { [plan.lab]: { id: plan.id } }, source, estimate };
+    const meters = new Map(), missing = new Set(), excluded = new Set();
+    let hasSubagents = false;
+    const add = (key, label, pct) => {
+      const cur = meters.get(key);
+      meters.set(key, { key, label, pct: (cur ? cur.pct : 0) + pct });
+    };
+    for (const row of usage) {
+      if (!row || typeof row !== 'object') { missing.add('unpriced'); continue; }
+      if (row.hasSubagents) hasSubagents = true;
+      const { family, cost } = row;
+      if (!family) { missing.add('unpriced'); continue; }
+      const p = priceTask(catalog, { family, lab: plan.lab }, profile, { price: 'pct', apiCost: cost, now, checkEligibility: true });
+      if (p.omitted) {
+        if (['expired_promo', 'withdrawn_model', 'retired_plan'].includes(p.reasonCode)) excluded.add(family);
+        else if (cost !== 0) missing.add(family);
+        continue;
+      }
+      if (Number.isFinite(p.pctShared)) add(`pool:${p.pool}`, formatPoolLabel(plan, p.pool, false, 'shared'), p.pctShared);
+      if (p.hasSubCap && Number.isFinite(p.pctOwn)) {
+        const capLabel = p.subCapLabel || family;
+        add(`cap:${capLabel}`, capLabel, p.pctOwn);
+      }
+    }
+    const top = [...meters.values()].sort((a, b) => b.pct - a.pct)[0] || null;
+    // Snap only floating-point noise at the exact capacity boundary.
+    const pct = top && Math.abs(top.pct - 100) < 1e-9 ? 100 : top?.pct ?? null;
+    const meter = top ? top.key.replace(/^(?:pool|cap):/, '') : null;
+    const meterLabel = top ? top.label : null;
+    return {
+      plan, pct, meter, meterLabel, hasSubagents,
+      missing: [...missing], excluded: [...excluded],
+      fits: pct > 100 || excluded.size ? false : pct == null || missing.size || hasSubagents ? null : true,
     };
   }
 
@@ -800,6 +843,16 @@
     rowMetric:         { scope: 'public', type: 'metricKeyOrAxis' },
     rowScale:          { scope: 'public', type: 'enum', values: ['linear', 'log'] },
     lineStyle:         { scope: 'public', type: 'enum', values: ['off', 'solid', 'dashed', 'dotted'] },
+    changeLabels: { scope: 'public', type: 'enum', values: ['off', 'x', 'y', 'both'] },
+    changeFront: { scope: 'public', type: 'boolean' },
+    changeAsX: { scope: 'public', type: 'valueForm' },
+    changeAsY: { scope: 'public', type: 'valueForm' },
+    valueStyle: { scope: 'public', type: 'enum', values: ['plain', 'ticket', 'flag'] },
+    curve: { scope: 'public', type: 'enum', values: ['straight', 'rise', 'glide', 'wave', 'rocket', 'comet'] },
+    rangeAlpha: { scope: 'public', type: 'number', min: 0, max: 50 },
+    tierPct: { scope: 'public', type: 'number', min: 0.5, max: 100 },
+    tierHalf: { scope: 'public', type: 'boolean' },
+    tierRing: { scope: 'public', type: 'boolean' },
     valueLabels:       { scope: 'public', type: 'enum', values: ['off', 'x', 'y', 'both'] },
     valueFront:        { scope: 'public', type: 'boolean' },
     shortEffort:       { scope: 'public', type: 'boolean' },
@@ -829,7 +882,7 @@
     autoBasePts:       { scope: 'public', type: 'number', min: 0, max: 1e9 },
   };
 
-  const DEFAULT_EFFORTS = new Set(['non-reasoning', 'minimal', 'low', 'medium', 'default', 'high', 'xhigh', 'max']);
+  const DEFAULT_EFFORTS = new Set(['non-reasoning', 'minimal', 'low', 'medium', 'default', 'high', 'xhigh', 'max', 'persistent']);
   const VALUE_FORM_PRESETS = ['auto', 'value', 'rel', 'vr', 'rv', 'pct', 'vp', 'pv', 'delta', 'vd', 'dv', 'dp', 'pd', 'vdp'];
 
   function isValidValueForm(v) {
@@ -994,7 +1047,7 @@
     normalizeLab, labName, getPlan, getAllowanceTable, parseFeeInput, parseCountInput, normalizeCount, fmtFeeEcho,
     getExampleProfile, sanitizeProfile, loadLocalProfile, saveLocalProfile,
     resolveInitialPrice, switchFromLegacyAxes, hasActiveLegacyAxis, isPriceEligibleAxis,
-    priceTask, formatSourceLabel, formatPoolLabel, evaluateComparison,
+    priceTask, weeklyPlanFit, formatSourceLabel, formatPoolLabel, evaluateComparison,
     dotOuter, beadRingSpec, pinnedCompareRadius, hoverLabelOffset, glowRadius, effortSquareHalf,
     formatOmissionFooter, validateSnapshotCoverage, scrubSet, scrubSetCollection,
     fmtPlanUsd, fmtPct, fmtTasksWk,

@@ -862,7 +862,10 @@ test('Antigravity: mixed-id mirrors keep their day, ids join across copies, copi
   // response-b (max 510) and the 600 call, once each: 1,110 input over 2 calls
   assert.deepEqual(by('gemini-3.8-flash-high').map(x=>[x[1],x[3],x[4]]),[[inst('antigravity'),2,1110]]);
   assert.equal(r.checks.antigravityUnreadable,1);assert.equal(r.checks.antigravityFiles,3);
-  assert.equal(inst('ag2'),-1); // its only use is the copies (counted under antigravity) and the excluded T3 turn
+  // The native turn retains its billing route, but contributes no duplicate request.
+  assert.equal(q.instances[inst('ag2')].requestUnit,'turns');
+  assert.deepEqual(q.turnDays.filter(r=>r.inst===inst('ag2')).map(r=>r.turns),[1]);
+  assert.equal(rows.some(r=>r[1]===inst('ag2')),false);
   assert.equal(r.checks.t3OverlapExcluded,3);
   const json=JSON.stringify(q);for(const id of ['response-a','response-b','response-d','response-x'])assert(!json.includes(id));
 });
@@ -1006,7 +1009,7 @@ test('per-effort personal turnCosts aggregate Claude, Codex, Antigravity and Gro
   const cLineLater=JSON.stringify({timestamp:new Date(ts2).toISOString(),cwd:'/tmp/demo',message:{id:'msg_1',model:'claude-opus-5-5',usage:{input_tokens:100,cache_read_input_tokens:900,cache_creation_input_tokens:0,output_tokens:50}}})+'\n';
   const cLineEarlier=JSON.stringify({timestamp:new Date(ts1).toISOString(),cwd:'/tmp/demo',message:{id:'msg_1',model:'claude-opus-5-5',usage:{input_tokens:100,cache_read_input_tokens:900,cache_creation_input_tokens:0,output_tokens:50}}})+'\n';
   put(claudeFile1,cLineLater);put(claudeFile2,cLineEarlier);
-  put(path.join(h,'.t3/userdata/settings.json'),{providerInstances:{claudeAgent:{displayName:'Claude',driver:'claudeAgent'},grok:{displayName:'Grok',driver:'grok'},codex:{displayName:'Codex',driver:'codex'},antigravity:{displayName:'Antigravity',driver:'antigravity'}}});
+  put(path.join(h,'.t3/userdata/settings.json'),{providerInstances:{alternate:{driver:'claudeAgent'},claudeAgent:{displayName:'Claude',driver:'claudeAgent'},grok:{displayName:'Grok',driver:'grok'},codex:{displayName:'Codex',driver:'codex'},antigravity:{displayName:'Antigravity',driver:'antigravity'}}});
   put(path.join(h,'.t3/userdata/usage-model-rates.json'),{document:{
     'claude-opus-5-5':{input_cost_per_token:5e-6,cache_read_input_token_cost:0.5e-6,cache_creation_input_token_cost:6.25e-6,output_cost_per_token:25e-6},
     'gpt-6.2-astra':{input_cost_per_token:8e-6,cache_read_input_token_cost:0.4e-6,output_cost_per_token:40e-6},
@@ -1040,9 +1043,17 @@ test('per-effort personal turnCosts aggregate Claude, Codex, Antigravity and Gro
   // 2 Opus xhigh turns ($1 and $3 -> avg $2, median $2), 1 Astra xhigh ($2), 1 Neon xhigh ($1), 1 suffixed Carbon-high with explicit option ($1),
   // AND 1 Grok turn that ALSO has complete statev2 telemetry (verified $6 provider cost must win without double counting).
   insRun.run('r1','claudeAgent','claudeAgent',JSON.stringify({modelSelection:{model:'claude-opus-5-5',options:[{id:'effort',value:'xhigh'}]}}));
-  insAtt.run('a1','r1','claudeAgent','claudeAgent','{}');
+  insAtt.run('a1','r1','alternate','alternate','{}');
+  // Even missing counters on a paid API route must not appear in subscription usage.
+  insAtt.run('api','r2','codex','codex_openai_api','{}');
+  insTurn.run('paid','pt2','api','th2',new Date(ts2).toISOString(),new Date(ts2+1000).toISOString(),'{}');
   insTurn.run('t1','pt1','a1','th1',new Date(ts1).toISOString(),new Date(ts1+1000).toISOString(),JSON.stringify({turnTokenUsage:{usageScope:'main_agent',usageStatus:'complete',hasSubagents:false,inputTokens:200000,cachedInputTokens:200000,cacheCreationTokens:0,outputTokens:36000,reasoningTokens:10000}}));
-  insTurn.run('t2','pt1','a1','th1',new Date(ts2).toISOString(),new Date(ts2+1000).toISOString(),JSON.stringify({turnTokenUsage:{usageScope:'main_agent',usageStatus:'complete',hasSubagents:false,inputTokens:200000,cachedInputTokens:200000,cacheCreationTokens:0,outputTokens:116000,reasoningTokens:20000}}));
+  insTurn.run('t2','pt1','a1','th1',new Date(ts2).toISOString(),new Date(ts2+1000).toISOString(),JSON.stringify({turnTokenUsage:{usageScope:'main_agent',usageStatus:'complete',hasSubagents:true,inputTokens:200000,cachedInputTokens:200000,cacheCreationTokens:0,outputTokens:116000,reasoningTokens:20000}}));
+  // A known family can lack a rate or token counts. Keep it for eligibility,
+  // even alongside priced work for the same family on the same day.
+  for (const [id,model,turnTokenUsage] of [
+    ['unpriced','claude-fable-5-2',usage], ['no-counts','claude-fable-5-2-high'], ['mixed','claude-opus-5-5']
+  ]) insTurn.run(id,'pt1','a1','th1',new Date(ts2).toISOString(),new Date(ts2+1000).toISOString(),JSON.stringify({modelSelection:{model},turnTokenUsage}));
   insRun.run('r2','codex','codex',JSON.stringify({modelSelection:{model:'gpt-6.2-astra',options:[{id:'reasoningEffort',value:'xhigh'}]}}));
   insAtt.run('a2','r2','codex','codex','{}');
   insTurn.run('t3','pt2','a2','th2',new Date(ts2).toISOString(),new Date(ts2+1000).toISOString(),JSON.stringify({turnTokenUsage:{usageScope:'main_agent',usageStatus:'complete',hasSubagents:false,inputTokens:0,cachedInputTokens:0,cacheCreationTokens:0,outputTokens:50000,reasoningTokens:10000}}));
@@ -1059,13 +1070,14 @@ test('per-effort personal turnCosts aggregate Claude, Codex, Antigravity and Gro
   const aaFixture=path.join(h,'models.js');
   put(aaFixture,`window.AA_DATA=${JSON.stringify({models:[
     {family:'claude-opus-5-5',familyName:'Claude Opus 5.5',creatorSlug:'anthropic',priceInput:5,priceOutput:25},
+    {family:'claude-fable-5-2',familyName:'Claude Fable 5.2',creatorSlug:'anthropic'},
     {family:'gpt-6-2-astra',familyName:'GPT-6.2 Astra',creatorSlug:'openai',priceInput:8,priceOutput:40},
     {family:'gemini-4-neon',familyName:'Gemini 4 Neon',creatorSlug:'google',priceInput:2,priceOutput:12},
     {family:'gemini-4-carbon',familyName:'Gemini 4 Carbon',creatorSlug:'google',priceInput:2,priceOutput:10},
     {family:'grok-4-7',familyName:'Grok 4.7',creatorSlug:'xai',priceInput:3,priceOutput:15},
   ]})};\n`);
   const res=await collect({home:h,aaFile:aaFixture,tz:'UTC',now:new Date(ts3)});
-  const aaFamilies=new Set(['claude-opus-5-5','gpt-6-2-astra','gemini-4-neon','gemini-4-carbon','grok-4-7']);
+  const aaFamilies=new Set(['claude-opus-5-5','claude-fable-5-2','gpt-6-2-astra','gemini-4-neon','gemini-4-carbon','grok-4-7']);
   assert.equal(validatePayload(res.payload,{home:h,aaFamilies}),true);
   // Forked Claude transcript message counted once on its EARLIEST date (2026-11-20), not later a.jsonl date (2026-11-21)
   const opusIdx=res.payload.models.findIndex(m=>m.id==='claude-opus-5-5');
@@ -1076,6 +1088,32 @@ test('per-effort personal turnCosts aggregate Claude, Codex, Antigravity and Gro
   assert.equal(byKey.get('claude-opus-5-5::xhigh').costUsd,4);
   assert.equal(byKey.get('claude-opus-5-5::xhigh').medianUsd,2);
   assert.equal(byKey.get('gpt-6-2-astra::xhigh').costUsd,2);
+  const alternate=res.payload.instances.findIndex(i=>i.id==='alternate'), codex=res.payload.instances.findIndex(i=>i.id==='codex');
+  assert.equal(res.payload.instances[alternate].billing,'unknown');
+  assert.equal(res.payload.instances[alternate].requestUnit,'turns');
+  assert.deepEqual(res.payload.turnDays.filter(r=>r.lab==='anthropic'),[
+    {d:'2026-11-20',inst:alternate,lab:'anthropic',family:'claude-opus-5-5',turns:1,cost:1},
+    {d:'2026-11-21',inst:alternate,lab:'anthropic',family:'claude-fable-5-2',turns:2,cost:null},
+    {d:'2026-11-21',inst:alternate,lab:'anthropic',family:'claude-opus-5-5',turns:1,cost:3,hasSubagents:true},
+    {d:'2026-11-21',inst:alternate,lab:'anthropic',family:'claude-opus-5-5',turns:1,cost:null}
+  ]);
+  assert.deepEqual(res.payload.turnDays.filter(r=>r.lab==='openai'),[
+    {d:'2026-11-21',inst:codex,lab:'openai',family:'gpt-6-2-astra',turns:1,cost:2}
+  ]);
+  assert.deepEqual(
+    res.payload.turnDays.map(r=>`${r.d}:${r.lab}:${r.family||''}`),
+    [...res.payload.turnDays].sort((a,b)=>a.d.localeCompare(b.d)||a.lab.localeCompare(b.lab)||(a.family||'').localeCompare(b.family||'')).map(r=>`${r.d}:${r.lab}:${r.family||''}`)
+  );
+  assert.equal(res.payload.turnDays.some(r=>r.lab==='xai'),false);
+  assert.equal(res.payload.turnDays.reduce((n,r)=>n+r.cost,0),8);
+  const duplicate=structuredClone(res.payload);
+  duplicate.turnDays.push(duplicate.turnDays.find(r=>r.cost===null));
+  assert.throws(()=>validatePayload(duplicate,{home:h,aaFamilies}),/Turn days/);
+  for (const bad of [{family:null}, {family:'unknown',cost:null}, {extra:'never serialize'}, {inst:codex}, {inst:-1}, {inst:999}, {hasSubagents:1}, {lab:'unknown'}, {family:'unknown'}, {cost:-1}, {turns:0}, {d:'2026-02-31'}]) {
+    const copy=structuredClone(res.payload);
+    Object.assign(copy.turnDays[0],bad);
+    assert.throws(()=>validatePayload(copy,{home:h,aaFamilies}),/Turn days/);
+  }
   assert.equal(byKey.get('gemini-4-neon::xhigh').costUsd,1);
   assert.equal(byKey.get('gemini-4-carbon::high').costUsd,1);
   // Multi-model Grok turn summed into 1 turn at $6 (and not double-counted with statev2 complete usage)

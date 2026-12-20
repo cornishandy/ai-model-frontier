@@ -324,14 +324,60 @@ test('8. SI-28 320px omission footers (1-, 2-, 3-, and 4-reason) preserve exact 
   assert.equal(/see chart list/i.test(r4.text), false);
 });
 
-test('9. Typed scrubSet covers 100% of live index.html snapshot() keys (63 typed, 0 untyped), host enums, ext:*, 4-seg model refs, and strips sentinels', async () => {
+test('Weekly plan fit combines normalized shares, checks subcaps and keeps independent pools separate', () => {
+  const run = (id, fractions) => PM.weeklyPlanFit(CAT, CAT.plans[id], fractions.map(([family, share]) => ({
+    family, cost: share * CAT.allowances[id + '::' + family]?.allowanceWk,
+  })), { now: CLOCK });
+  const id = 'claude_max_20x', opus = 'claude-opus-5-5', fable = 'claude-fable-5-2';
+  assert.equal(Math.round(run(id, [[opus,.8],[fable,.3]]).pct), 110);
+  const capped = run(id, [[opus,.1],[fable,.6]]);
+  assert.equal(Math.round(capped.pct), 120);
+  assert.equal(capped.fits, false);
+  assert.equal(run(id, [[opus,.5],[fable,.1]]).fits, true);
+  assert.equal(run(id, [[opus,.5],['unknown',.4]]).fits, null);
+  assert.equal(run(id, []).fits, null);
+  for (const cost of [20, 0, null]) {
+    const excl = PM.weeklyPlanFit(CAT, CAT.plans.claude_pro, [{ family: opus, cost: 20 }, { family: fable, cost }], { now: CLOCK });
+    assert.equal(excl.fits, false);
+    assert.deepEqual(excl.excluded, [fable]);
+  }
+  assert.equal(PM.weeklyPlanFit(CAT, null, []).fits, null);
+  const plan = CAT.plans.google_ai_pro_us;
+  const quotas = { ...CAT, allowances: {
+    [plan.id+'::m1']: { ...CAT.allowances[id+'::'+opus], pool: 'pro', allowanceWk: 80 },
+    [plan.id+'::m2']: { ...CAT.allowances[id+'::'+opus], pool: 'fast', allowanceWk: 50 },
+  } };
+  const fit = PM.weeklyPlanFit(quotas, plan, [{family:'m1',cost:60},{family:'m2',cost:30}]);
+  const exact = { ...quotas, allowances: { [plan.id+'::m']: { period:'week', pool:'pro', allowanceWk:6 } } };
+  const replay = last => PM.weeklyPlanFit(exact, plan, [1, 4, last].map(cost => ({family:'m', cost})));
+  assert.equal(replay(1).pct, 100);
+  assert.equal(replay(1).fits, true);
+  assert.equal(replay(1.001).fits, false);
+  const withZero = PM.weeklyPlanFit(exact, plan, [1.5, 0, 1.5].map(cost=>({family:'m', cost})));
+  assert.equal(withZero.pct, 50);
+  assert.equal(withZero.fits, true);
+  const unmappedZero = PM.weeklyPlanFit(exact, plan, [{ family: 'm', cost: 3 }, { family: null, cost: 0 }]);
+  assert.equal(unmappedZero.fits, null);
+  assert.deepEqual(unmappedZero.missing, ['unpriced']);
+  const mainOnly = PM.weeklyPlanFit(exact, plan, [{ family:'m', cost:3, hasSubagents:true }]);
+  assert.equal(mainOnly.pct, 50);
+  assert.equal(mainOnly.fits, null);
+  assert.equal(fit.pct, 75);
+  assert.equal(fit.fits, true);
+});
+
+test('9. Typed scrubSet covers 100% of live index.html snapshot() keys, host enums, ext:*, 4-seg model refs, and strips sentinels', async () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const m = html.match(/function snapshot\(\)\s*\{\s*return\s*\{([\s\S]*?)\};\s*\}/);
   assert.ok(m, 'Missing snapshot() in index.html');
   const liveKeys = [...m[1].matchAll(/([a-zA-Z0-9_]+)\s*:/g)].map(x => x[1]);
-  assert.equal(liveKeys.length, 63);
+  assert.equal(liveKeys.length, Object.keys(PM.SNAPSHOT_SCHEMA).length);
   assert.ok(liveKeys.includes('price'));
-  assert.deepEqual(PM.validateSnapshotCoverage(liveKeys), { totalTyped: 63, publicCount: 62, localCount: 1 });
+  assert.deepEqual(PM.validateSnapshotCoverage(liveKeys), { totalTyped: liveKeys.length, publicCount: liveKeys.length - 1, localCount: 1 });
+  const view = { changeAsX: 'mix:d|p', changeAsY: 'pct', changeLabels: 'both', changeFront: true, tierPct: 5,
+    tierRing: false, tierHalf: true, curve: 'comet', rangeAlpha: 12, valueStyle: 'ticket' };
+  assert.deepEqual(PM.scrubSet({ ...view, usagePlans: {}, turnDays: [], turnStat: 'mean', autoDark: 'dark' }), view);
+  assert.deepEqual(PM.scrubSet({ tierPct: -1, changeAsX: 'bad', curve: 'constructor', rangeAlpha: 90 }), {});
 
   const extAndModelRefs = {
     x: 'ext:weirdml',
