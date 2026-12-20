@@ -971,11 +971,18 @@ export function encryptPayload(payload, key) {
   const ct = Buffer.concat([cipher.update(gzipSync(json)),cipher.final(),cipher.getAuthTag()]);
   return { schema:'aimf-usage-enc/1',alg:'A256GCM',zip:'gzip',iv:iv.toString('base64url'),ct:ct.toString('base64url') };
 }
-export function decryptEnvelope(e, key) {
+// Authentication only: the key and associated data prove a key holder wrote this
+// envelope. Payload rules are checked separately, because they change over time.
+function openEnvelope(e, key) {
   requireThat(e && Object.keys(e).sort().join('|') === 'alg|ct|iv|schema|zip' && e.schema === 'aimf-usage-enc/1' && e.alg === 'A256GCM' && e.zip === 'gzip' && typeof e.iv === 'string' && typeof e.ct === 'string','Envelope: invalid format');
   requireThat(Buffer.isBuffer(key) && key.length === 32 && /^[\w-]+$/.test(e.iv) && /^[\w-]+$/.test(e.ct),'Envelope: invalid encoding/key');
   const iv=Buffer.from(e.iv,'base64url'),ct=Buffer.from(e.ct,'base64url'); requireThat(iv.length === 12 && ct.length > 16,'Envelope: invalid IV/ciphertext');
-  try { const d=createDecipheriv('aes-256-gcm',key,iv); d.setAAD(AAD); d.setAuthTag(ct.subarray(-16)); const p=JSON.parse(gunzipSync(Buffer.concat([d.update(ct.subarray(0,-16)),d.final()]),{maxOutputLength:MAX_JSON_BYTES})); validatePayload(p); return p; } catch { fail('Envelope: decryption or validation failed'); }
+  try { const d=createDecipheriv('aes-256-gcm',key,iv); d.setAAD(AAD); d.setAuthTag(ct.subarray(-16)); return JSON.parse(gunzipSync(Buffer.concat([d.update(ct.subarray(0,-16)),d.final()]),{maxOutputLength:MAX_JSON_BYTES})); } catch { fail('Envelope: decryption or validation failed'); }
+}
+export function decryptEnvelope(e, key) {
+  const p=openEnvelope(e,key);
+  try { validatePayload(p); } catch { fail('Envelope: decryption or validation failed'); }
+  return p;
 }
 
 const repo = fs.realpathSync(path.join(here, '..'));
@@ -1268,9 +1275,13 @@ function publishLocked(payload, config, configFile, { runner=spawnSync, rotate=f
     requireThat(old.public===false,'Publish refused: usage gist must be secret');
     const file=old.files?.['aimf-usage.json']; requireThat(file && !file.truncated && typeof file.content==='string','Publish refused: existing envelope is missing or truncated');
     let oldPayload;
-    try { oldPayload=decryptEnvelope(JSON.parse(file.content),key); }
+    try { oldPayload=openEnvelope(JSON.parse(file.content),key); }
     catch { fail('Publish refused: existing envelope cannot be authenticated; use --rotate to replace its gist'); }
-    if(payloadHash(oldPayload)===payloadHash(payload)) return {uploaded:false};
+    // Our own copy written under older payload rules is replaced by the freshly
+    // validated payload. It is never compared, reused or republished.
+    let oldCurrent=true;
+    try { validatePayload(oldPayload); } catch { oldCurrent=false; }
+    if(oldCurrent && payloadHash(oldPayload)===payloadHash(payload)) return {uploaded:false};
   }
   const content=JSON.stringify(encryptPayload(payload,key)), body={files:{'aimf-usage.json':{content}}};
   if (oldId && !rotate) {

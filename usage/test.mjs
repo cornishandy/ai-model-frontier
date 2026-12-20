@@ -241,6 +241,27 @@ test('existing public gists or envelopes with unauthenticated metadata are refus
   s=h.state();s.gists[cfg.config.gistId].public=false;s.gists[cfg.config.gistId].files['aimf-usage.json'].content=JSON.stringify(rawEnvelope(JSON.stringify(p),Buffer.from(cfg.config.key,'base64url'),null));put(path.join(path.dirname(h.ghPath),'mock.json'),s);
   await assert.rejects(()=>publishPayload(p,cfg.config,cfg.file,h),/cannot be authenticated/);assert(!h.state().calls.some(c=>c.method==='PATCH'));
 });
+test('an authenticated envelope written under older payload rules is replaced in place, never rotated or refused',async()=>{
+  const cfg=resetConfig(),h=ghHarness();await publishPayload(p,cfg.config,cfg.file,h);
+  const id=cfg.config.gistId,keyText=cfg.config.key,key=Buffer.from(keyText,'base64url'),store=path.join(path.dirname(h.ghPath),'mock.json');
+  const plant=(text,k=key)=>{const s=h.state();s.gists[id].files['aimf-usage.json'].content=JSON.stringify(rawEnvelope(text,k));s.calls=[];put(store,s);};
+  const published=()=>decryptEnvelope(JSON.parse(h.state().gists[id].files['aimf-usage.json'].content),key);
+  // The shape published before turn-day rows gained their required route index.
+  const legacy={...p,turnDays:[{d:p.range.first,lab:'openai',family:null,turns:1,cost:null}]};
+  assert.throws(()=>validatePayload(legacy),/Turn days: invalid fields/);
+  for(const text of [JSON.stringify(legacy),'null','[]']) {
+    plant(text);
+    assert.deepEqual(await publishPayload(p,cfg.config,cfg.file,h),{uploaded:true});
+    assert.deepEqual(h.state().calls.map(c=>c.method),['GET','PATCH']);
+    assert.equal(cfg.config.gistId,id);assert.equal(cfg.config.key,keyText);assert.equal(loadConfig(home).config.key,keyText);
+    assert.equal(payloadHash(published()),payloadHash(p));
+    assert.deepEqual(await publishPayload(p,cfg.config,cfg.file,h),{uploaded:false});
+  }
+  // The same older shape under any other key is still not ours.
+  plant(JSON.stringify(legacy),randomBytes(32));
+  await assert.rejects(()=>publishPayload(p,cfg.config,cfg.file,h),/cannot be authenticated/);
+  assert.deepEqual(h.state().calls.map(c=>c.method),['GET']);
+});
 test('CLI project opt-in reads the private config denylist, writes private output and stays local',async()=>{
   const cfg=resetConfig(),h=ghHarness(),deps={home,aaFile,runner:h.runner,ghPath:h.ghPath},out=path.join(dir,'cli.local.json');
   await capture(()=>main(['--projects','--out',out],deps));assert.deepEqual(JSON.parse(fs.readFileSync(out)).projects,['ai-model-frontier']);
