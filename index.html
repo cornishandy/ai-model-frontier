@@ -2261,7 +2261,8 @@
 
   // Any metric can go on either axis; the lists just lead with the usual choice.
   const Y_GROUPS = Object.keys(GROUPS), X_GROUPS = ['Cost', 'Tokens & speed', ...Y_GROUPS.filter((g) => g !== 'Cost' && g !== 'Tokens & speed')];
-  const RENAMED = { terminalBench: 'terminalBench40', e2e: 'e2eMean' }; // metric keys used by older saved sets
+  // metric keys used by older saved sets, and three that AA's own spelling gave for a while in late 2026
+  const RENAMED = { terminalBench: 'terminalBench40', e2e: 'e2eMean', frontiercode20: 'frontierCode20', frontiercode: 'frontierCode', automationbenchPartialScore: 'automationBench' };
 
   // Axis scales. Sqrt sits between linear and log (and keeps zero); logit spreads out scores bunched near 0% or 100%.
   const SCALES = { linear: 'Linear', sqrt: '√', log: 'Log', logit: 'Logit' };
@@ -2330,7 +2331,7 @@
   const PARTS = new Set(['intelligence', 'omniscienceAccuracy', 'hallucination']); // the index itself, and two parts of AA-Omniscience
   const PART_WHY = { intelligence: 'it combines other benchmarks', omniscienceAccuracy: 'part of AA-Omniscience Index', hallucination: 'part of AA-Omniscience Index' };
   const ELO_AA = new Set(['gdpval', 'briefcase']), COVER = 0.75;
-  let BASIS = 'aa', BASIS_KEYS = [], FILL = true; // S isn't built yet when the data first loads
+  let BASIS = 'aa', BASIS_KEYS = [], BASIS_SWAPS = [], FILL = true; // S isn't built yet when the data first loads
   // Most non-index benchmarks are run at only one or two effort levels of a model. With gaps filled, a missing result is
   // estimated from the same model at the nearest effort level that has one, scaled by how their Intelligence Index
   // scores compare; such scores are drawn faded, like AA's own estimates.
@@ -2344,10 +2345,25 @@
   const indexW = () => DATA.indexWeights || INDEX_W;
   function basisKeys() {
     const W = indexW();
+    BASIS_SWAPS = [];
     if (BASIS === 'aa') return Object.entries(W).filter(([k]) => METRICS[k]);
-    if (BASIS === 'custom') return Object.entries(knownMixWeights(S.customWeights));
-    if (BASIS !== 'listed') return eligibleGrades(BASIS).map(card => [card.k, W[card.k] ?? 0.1]);
-    return BENCH_GROUPS.flatMap(g => GROUPS[g]).filter(k => isBench(k) && !PARTS.has(k) && pickerLists(k) && !METRICS[k].ext?.group).map(k => [k, W[k] ?? 0.1]); // hand-picked boards stay out; Your mix can add them
+    if (BASIS === 'custom') return usable(Object.entries(knownMixWeights(S.customWeights)), (w, had) => w + had, BASIS_SWAPS);
+    if (BASIS !== 'listed') return usable(eligibleGrades(BASIS).map(card => [card.k, W[card.k] ?? 0.1]), (w, had, k) => W[k] ?? 0.1, BASIS_SWAPS);
+    return usable(BENCH_GROUPS.flatMap(g => GROUPS[g]).filter(k => isBench(k) && !PARTS.has(k) && pickerLists(k) && !METRICS[k].ext?.group).map(k => [k, W[k] ?? 0.1]), (w, had, k) => W[k] ?? 0.1, BASIS_SWAPS); // hand-picked boards stay out; Your mix can add them
+  }
+  // Terminal-Bench 4.1 is 4.0's 66 tasks with fixed checkers, and models released since are only run on 4.1.
+  const NEWER = { terminalBench40: 'terminalBench41' };
+  // What an index can really use: the newer version once more current models have it, and nothing that has no scores at all
+  // (that would count as missing for every model and leave the chart empty). BASIS_SWAPS says what changed.
+  function usable(rows, weigh, swaps = []) {
+    const live = (k) => METRICS[k] ? ALL.reduce((n, m) => n + (!m.deprecated && m[k] != null), 0) : 0, out = new Map();
+    for (const [k, w] of rows) {
+      const next = NEWER[k], key = next && live(next) > live(k) ? next : k;
+      if (!ALL.some((m) => m[key] != null)) { swaps.push(`${METRICS[k].label} left out (no scores published now)`); continue; }
+      if (key !== k) swaps.push(`${METRICS[key].label} instead of ${METRICS[k].label} (same tasks, fixed checks)`);
+      out.set(key, weigh(w, out.get(key) || 0, key));
+    }
+    return [...out];
   }
   function eligibleGrades(minimum) {
     return gradeRows.filter(card => card.eligible && METRICS[card.k] && GRADE_ORDER.indexOf(card.letter) <= GRADE_ORDER.indexOf(minimum));
@@ -2356,8 +2372,12 @@
     return gradeRows.filter(card => METRICS[card.k]).map(card => card.k);
   }
   function knownMixWeights(weights) {
-    const keys = new Set(mixKeys());
-    return Object.fromEntries(Object.entries(PriorsFit.normalizeWeights(weights)).filter(([key]) => keys.has(key)));
+    const keys = new Set(mixKeys()), out = {};
+    for (const [key, w] of Object.entries(PriorsFit.normalizeWeights(weights))) {
+      const k = RENAMED[key] || key;
+      if (keys.has(k)) out[k] = (out[k] || 0) + w;
+    }
+    return PriorsFit.normalizeWeights(out);
   }
   const ranges = new Map();
   function norm(k, v) {
@@ -2473,10 +2493,10 @@
   let shiftForce = false, shiftDetails = false;
   const fmtScore = (n) => n.toFixed(1);
   function keysFor(basis) {
-    const prev = BASIS;
+    const prev = BASIS, swaps = BASIS_SWAPS;
     BASIS = Object.hasOwn(BASES, basis) ? basis : 'aa';
     const keys = basisKeys();
-    BASIS = prev;
+    BASIS = prev; BASIS_SWAPS = swaps;
     return keys;
   }
   function keyed(names) {
@@ -2705,6 +2725,7 @@
     if (BASIS !== 'aa') { const extra = BASIS_KEYS.map(([k]) => k).filter((k) => !members.includes(k)); if (extra.length) row(BASIS === 'listed' ? 'Also in your list' : 'Also in your index', `${extra.length} more: ${esc(names(extra.slice(0,7)))}${extra.length > 7 ? ' …' : ''} <button type="button" class="linkish" data-weights aria-controls="explainPanel" aria-expanded="${!$('explainPanel').hidden}">all ${BASIS_KEYS.length} with weights</button>`); }
     const skipped = BASIS === 'listed' ? [...PARTS].filter((k) => METRICS[k] && pickerLists(k)).map((k) => `${METRICS[k].label} (${PART_WHY[k]})`) : [];
     row('Not counted twice', esc(skipped.join(', ')));
+    row('Adjusted', esc(BASIS_SWAPS.join(' · ')));
     el.innerHTML += `<div class="ii-rows">${rows.join('')}</div>`;
   }
   function markLineStarts() {
@@ -2732,6 +2753,12 @@
     let prevGroup;
     const list = rows.map((r, i) => { const head = grouped && prevGroup !== r.aa ? `<h4>${r.aa ? `In AA's Intelligence Index ${esc(DATA.index?.version || '')}` : 'Other benchmarks'}</h4>` : ''; prevGroup = r.aa; return head + `<div class="wrow"><span>${esc(r.label)}</span><b>${pcts[i]}%</b><span class="src"><span class="wtrack"><i style="width:${Math.max(2, pcts[i])}%"></i></span> ${r.aa ? 'AA index weight' : 'Standard weight, equal to a 10% AA evaluation before this list is scaled to 100%'}</span></div>`; }).join('');
     $('explainPanel').innerHTML = `<h4>Weights</h4><p>These are the shares of ${esc(listName)}. Each bar is that benchmark's weight divided by the total, so the shares add to 100%. A model missing a benchmark is averaged over the ones it has, once those cover at least 75% of the weight.</p><div class="bar" aria-hidden="true">${bars}</div>${list}<p>Percent benchmarks count as published. A lower-is-better percent is flipped. GDPval-AA and AA-Briefcase use (Elo − 500) / 2000. AA-Omniscience uses (score + 100) / 200. Any other scale is stretched from the lowest score here to the highest.</p><h4>Estimated values</h4><p>A faded dot can mean two different things.</p><p><b>Estimated by Artificial Analysis.</b> They published an estimated Intelligence Index for that model. The dot stays faded whether or not fill gaps is on.</p><p><b>Filled in here.</b> With fill gaps on, a missing benchmark is taken from the nearest effort of the same model that has a measured result. That result is put on a 0–1 scale, multiplied by this effort's Intelligence Index divided by the donor's, and capped at 100%. In the table, ≈ is the filled share of the weight that model covers. A missing result with no donor stays missing.</p>`;
+  }
+  function whyNoIndex() {
+    if (BASIS === 'aa') return 'None of the selected models has an Intelligence Index score yet.';
+    if (!BASIS_KEYS.length) return BASIS === 'custom' ? `${BASIS_SWAPS.length ? 'No scores are published now for the benchmarks in your mix. Add others' : 'Your mix is empty. Add benchmarks to it'} under “Your mix”, below the chart.` : `No benchmark qualifies as “${BASES[BASIS]}” right now.`;
+    if (BASIS === 'custom') return `None of the selected models has real results for ${Math.round(S.customCover * 100)}% of your mix.`;
+    return `None of the selected models has results for 75% of this index’s benchmarks yet.${FILL ? '' : ' Ticking “fill gaps” may bring some back.'}`;
   }
   function registerDynamicBenchmarks(d) {
     for (const b of d.dynamicBenchmarks || []) {
@@ -5871,11 +5898,18 @@
     };
     appendExportChrome();
     if (!points.length && !anchors.length) {
+      // your models have been tested, just not at an effort level that's on the chart
+      const onlyAtHiddenEfforts = () => {
+        const fams = new Set(chosen.map((m) => m.family)), at = ALL.filter((m) => fams.has(m.family) && scaleOk(S.xScale, m[S.x]) && scaleOk(S.yScale, m[S.y])).sort((a, b) => a.effortLevel - b.effortLevel);
+        const efforts = [...new Set(at.map((m) => EFFORT_LABEL[m.effort] || m.effort))], off = [S.x, S.y].filter((k) => chosen.every((m) => m[k] == null)).map((k) => METRICS[k].label).join(' and ');
+        return efforts.length && off ? `Your models only have ${off} results at ${efforts.join(', ')} effort, which isn’t on the chart. Select it to see them.` : '';
+      };
       const emptyCurrent = [S.x, S.y].filter((k) => !ALL.some((m) => !m.deprecated && Number.isFinite(m[k])));
       const why = subZero ? `${subOmitted.length} selected model-effort${subOmitted.length === 1 ? '' : 's'} omitted on Example entry plans.`
+        : [S.x, S.y].some((k) => MY_SCORED.has(k)) && chosen.length && chosen.every((m) => m.myIndex == null) ? whyNoIndex()
         : emptyCurrent.length ? `No current model has this measure in the data right now: ${emptyCurrent.map((k) => METRICS[k].label).join(' or ')}.`
         : !chosen.length ? 'Select models in the sidebar to plot them.'
-        : `None of the selected models have ${[S.x, S.y].filter((k) => chosen.every((m) => !scaleOk(k === S.x ? S.xScale : S.yScale, m[k]))).map((k) => METRICS[k].label).join(' or ') || `both ${X.label} and ${Y.label}`} data — add some that do.`;
+        : onlyAtHiddenEfforts() || `None of the selected models have ${[S.x, S.y].filter((k) => chosen.every((m) => !scaleOk(k === S.x ? S.xScale : S.yScale, m[k]))).map((k) => METRICS[k].label).join(' or ') || `both ${X.label} and ${Y.label}`} data — add some that do.`;
       const lines = [''], maxWidth = Math.max(1, W - 32);
       for (const word of why.split(' ')) {
         const joined = lines.at(-1) ? lines.at(-1) + ' ' + word : word;
@@ -7339,16 +7373,22 @@
     for (const key of rowOverrides) url.searchParams.set(key, S[key]);
     try { history.replaceState(null, '', url); } catch { /* local file viewers may restrict URL changes */ }
   }
+  // Choosing an index. An empty mix starts from AA's own index, which every current model has results for.
+  function pickBasis(next) {
+    if (next === 'custom' && !Object.keys(S.customWeights).length) S.customWeights = knownMixWeights(indexW());
+    S.basis = next;
+  }
   function commitMix(refreshEditor = true) {
     cancelAnimationFrame(mixFrame); mixFrame = 0;
     applyBasis(); markDirty(); updateMixUrl(); save(); syncControls(); render(); renderUsage();
     if (refreshEditor) renderMix();
   }
   function updateShares(weights) {
-    const shares = PriorsFit.sharesFromWeights(weights);
+    const scored = k => usable([[k, 1]], () => 1).length > 0;
+    const shares = PriorsFit.sharesFromWeights(Object.fromEntries(Object.entries(weights).filter(([k]) => scored(k))));
     $('mixSliders').querySelectorAll('.mix-slider').forEach(row => {
       const key = row.dataset.bench, weight = weights[key] || 0;
-      row.querySelector('.mix-values').textContent = `${shares[key] || 0}% share · ${weight.toFixed(2)}× raw`;
+      row.querySelector('.mix-values').textContent = `${scored(key) ? `${shares[key] || 0}% share` : 'no scores now, not counted'} · ${weight.toFixed(2)}× raw`;
       row.querySelector('input').setAttribute('aria-valuetext', `${weight.toFixed(2)} times weight`);
     });
   }
@@ -7401,7 +7441,7 @@
     if (!preset) return;
     rememberMix(); zeroWeights.clear();
     S.customWeights = knownMixWeights(Object.fromEntries(keysFor(preset)));
-    S.basis = preset;
+    pickBasis(preset);
     commitMix();
   });
   $('mixUndo').addEventListener('click', () => {
@@ -7558,7 +7598,7 @@
   async function runFit() {
     resetFitPreview();
     const id = fitVersion, targetIds = [...lineup], opts = { ...S.fitterOpts }, scoreMix = deriveMix;
-    const candidateKeys = opts.minGrade === 'any' ? mixKeys() : eligibleGrades(opts.minGrade).map(card => card.k);
+    const candidateKeys = usable((opts.minGrade === 'any' ? mixKeys() : eligibleGrades(opts.minGrade).map(card => card.k)).map(k => [k, 1]), () => 1).map(([k]) => k);
     if (targetIds.length < 2) return;
     const liveIds = new Set(fitModels().map(m => m.id));
     const deriveFn = weights => {
@@ -7811,7 +7851,7 @@
   // "Your index": one setting, shown in the options and under Subscription math
   for (const sel of document.querySelectorAll('.basisSel')) {
     sel.innerHTML = Object.entries(BASES).map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join('');
-    sel.addEventListener('change', (e) => { rememberMix(); zeroWeights.clear(); S.basis = e.target.value; commitMix(); }); // usage scores use your index
+    sel.addEventListener('change', (e) => { rememberMix(); zeroWeights.clear(); pickBasis(e.target.value); commitMix(); }); // usage scores use your index
   }
   for (const box of document.querySelectorAll('.basisFill')) box.addEventListener('change', (e) => { S.basisFill = e.target.checked; commitMix(false); });
 
@@ -9635,7 +9675,7 @@
       urlPrice: qp.get('price'),
     });
   }
-  if (qp.has('mix')) S.customWeights = PriorsFit.parseMix(qp.get('mix'), mixKeys());
+  if (qp.has('mix')) S.customWeights = knownMixWeights(PriorsFit.parseMix(qp.get('mix'), [...mixKeys(), ...Object.keys(RENAMED)]));
   if (qp.has('mixCover')) S.customCover = mixCover(qp.get('mixCover'));
   if (['0', '1'].includes(qp.get('mixFill'))) S.basisFill = qp.get('mixFill') === '1';
   fixMixState(); applyBasis();

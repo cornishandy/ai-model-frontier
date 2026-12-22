@@ -21,5 +21,8 @@ const frac = found.find((b) => b.key === 'brandNewEval');
 const elo = found.find((b) => b.key === 'brandNewElo');
 if (!frac?.frac || frac.fmt !== 'pct') fail.push('fraction not detected');
 if (elo?.fmt !== 'elo') fail.push('elo not detected');
+// A known field whose capitals change is still the same benchmark (frontierCode20 became frontiercode20 in index v5.1).
+const respelled = globalThis.AAData.discoverNumericFields([{ frontiercode20: 0.4, frontiercode: 0.5, automationbenchPartialScore: 0.6, itbenchSre: 0.3 }]);
+if (respelled.length) fail.push('a respelled field became a second benchmark: ' + respelled.map((b) => b.key).join(','));
 if (fail.length) { console.error(fail.join('\n')); process.exit(1); }
 console.log('dynamic benchmarks ok:', [...keys].sort().join(', '));

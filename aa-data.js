@@ -132,7 +132,10 @@
           if ('intelligenceIndex' in o && o.creator && !('refusalRate' in o && 'score' in o)) {
             // Merge: later/richer records fill in missing fields.
             const prev = modelById.get(o.id) || {};
-            for (const [k, v] of Object.entries(o)) if (prev[k] == null || (typeof v === 'object' && v && Object.keys(v).length > Object.keys(prev[k] || {}).length)) prev[k] = v;
+            for (const [raw, v] of Object.entries(o)) {
+              const k = fieldName(raw);
+              if (prev[k] == null || (typeof v === 'object' && v && Object.keys(v).length > Object.keys(prev[k] || {}).length)) prev[k] = v;
+            }
             modelById.set(o.id, prev);
             if (prev.slug) modelBySlug.set(prev.slug, prev);
             const weighted = o.intelligenceIndexCostPerTask?.evaluations;
@@ -236,6 +239,14 @@
     capEngineering: (m) => m.capabilities?.engineering, capEconomics: (m) => m.capabilities?.economics,
     openness: (m) => m.openness?.opennessIndex ?? m.opennessIndex,
   });
+  // AA sometimes changes only a field's capitals: with index v5.1, frontierCode20 became frontiercode20. Each field is read
+  // under the spelling this file uses, so the benchmark keeps its name, grade and place in saved mixes.
+  const FIELD_NAMES = (() => {
+    const read = [], record = new Proxy({}, { get: (_, k) => { read.push(k); } });
+    for (const [, get] of BENCHMARKS) get(record);
+    return new Map([...NON_BENCH, ...read].map((k) => [k.toLowerCase(), k]));
+  })();
+  const fieldName = (k) => FIELD_NAMES.get(k.toLowerCase()) ?? k;
 
   // Numeric fields on AA's own records that are not in BENCHMARKS or NON_BENCH. Called from a scrape, and from
   // tests/dynamic-benchmarks.mjs with a fake record, so a new eval shows up without a code change.
@@ -243,7 +254,8 @@
     const knownKeys = new Set(BENCHMARKS.map(([k]) => k));
     const extraBench = new Map();
     for (const m of rawModels) {
-      for (const [k, v] of Object.entries(m)) {
+      for (const [raw, v] of Object.entries(m)) {
+        const k = fieldName(raw);
         if (k.startsWith('_') || isNonBenchKey(k) || knownKeys.has(k) || !Number.isFinite(v)) continue;
         const cur = extraBench.get(k) || { n: 0, min: Infinity, max: -Infinity, cap: false };
         cur.n++; cur.min = Math.min(cur.min, v); cur.max = Math.max(cur.max, v);
@@ -532,7 +544,7 @@
     return parseMethodology(await res.text(), keys);
   }
   // Bump when the saved shape changes, so the page ignores copies saved by an older version.
-  const VERSION = 6; // 6: headline first-answer-token and mean single-request end-to-end speed fields
+  const VERSION = 7; // 7: fields read whatever their capitals (a saved copy from 6 can hold frontiercode20, not frontierCode20)
 
   globalThis.AAData = { scrape, scrapeMethodology, parseMethodology, methodologyWeights, VERSION, discoverNumericFields, isNonBenchKey };
 })();

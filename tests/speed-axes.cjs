@@ -44,8 +44,12 @@ await p.locator('#menuSearch').fill('first answer');assert.equal(await p.locator
 await p.evaluate(()=>__speed.closeMenu());
 assert.match(await p.locator('#chart').textContent(),/No current model has this measure in the data right now: Time to first answer token\./);
 await checkWrappedMessage();
-await p.evaluate(()=>{const t=__speed,m=t.ALL.find(m=>!m.deprecated&&m.intelligence!=null);m.ttft=2;t.S.selected=new Set(t.ALL.filter(n=>!n.deprecated&&n!==m&&n.intelligence!=null).map(n=>n.id));t.render();});
+await p.evaluate(()=>{const t=__speed,m=t.ALL.find(m=>!m.deprecated&&m.intelligence!=null);m.ttft=2;t.S.selected=new Set(t.ALL.filter(n=>!n.deprecated&&n.family!==m.family&&n.intelligence!=null).map(n=>n.id));t.render();});
 assert.match(await p.locator('#chart').textContent(),/None of the selected models have Time to first answer token data — add some that do\./);
+await checkWrappedMessage();
+// the same model was tested, but at an effort level that isn't on the chart
+await p.evaluate(()=>{const t=__speed,m=t.ALL.find(m=>m.ttft===2);t.S.selected=new Set(t.ALL.filter(n=>n.family===m.family&&n!==m&&!n.deprecated).map(n=>n.id));t.render();});
+assert.match(await p.locator('#chart').textContent(),/Your models only have Time to first answer token results at \S+ effort, which isn’t on the chart\. Select it to see them\./);
 await checkWrappedMessage();
 await p.evaluate(()=>{const t=__speed;t.S.x='intelligence';t.S.y='intelligence';t.render();});
 assert.equal(await p.locator('#chart').getAttribute('aria-label'),await p.locator('#chartTitle').textContent());

@@ -232,6 +232,9 @@ Interactive charts built from the [Artificial Analysis](https://artificialanalys
   tokens per task were in `evals` too until AA stopped sending them in November 2026), so **Cost per task (…)** averages those over the picked benchmarks it has costs for. Most benchmarks
   outside the index are run at only one or two effort levels, so **fill gaps** (on by default) estimates a missing
   result from the same model at the nearest effort level, scaled by their Intelligence Index, and draws those dots faded.
+  An index uses Terminal-Bench 4.1 in place of 4.0 (the same tasks) once more current models have it, and leaves out a
+  benchmark nobody has a score for; the **Adjusted** row above the chart says when either happens. An empty mix starts
+  from AA's own index.
   The metrics **Your index** and **Cost per task (…)** go on either axis; Tasks per dollar, Index points per dollar,
   Tasks a month on your plan and the subscription table all use them.
 - **Subscription price lens (`Price: API $ · Plan $ · % of week`)**: sits above the chart whenever `Cost per task` or
