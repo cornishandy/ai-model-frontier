@@ -669,6 +669,14 @@
   .upd { color: var(--muted); font-weight: 400; }
   /* benchmarks no longer run on the current frontier (shown with "Active only" off, or when searching) */
   .mi.inactive .mi-label, .mi.left-out .mi-label { color: var(--muted); }
+  /* topic sections: which models can be compared by effort, and (hover card) the levels each has, faint where there is no result */
+  .cov-on { color: var(--ink-2); }
+  .cov-line { display: block; color: var(--ink-2); }
+  .cov { display: inline-grid; grid-template-columns: repeat(4, 13px) 19px; justify-items: end; font-size: 10.5px; line-height: 1; }
+  .cov b { font-weight: 400; color: var(--muted); opacity: .5; }
+  .cov b.on { font-weight: 500; color: var(--ink); opacity: 1; }
+  #mtip .cov-table { margin: 1px 0 7px; }
+  #mtip .cov-table td:first-child { width: auto; white-space: nowrap; color: var(--ink-2); }
   .mi-box { margin: 0 6px 0 0; vertical-align: -1px; accent-color: var(--accent); }
   .mh-box { margin: 0 1px 0 0; accent-color: var(--accent); }
   @media (pointer: coarse) { .mi-box, .mh-box { width: 22px; height: 22px; } .menu.choosing .mi { padding-top: 7px; padding-bottom: 7px; } }
@@ -1929,6 +1937,7 @@
     enterpriseOps: bench('EnterpriseOps-Gym-AA', 'EnterpriseOps-Gym-AA (enterprise workflows)'),
     apexAgents: bench('APEX-Agents-AA', 'APEX-Agents-AA (professional-services agents)'),
     itBench: bench('ITBench-AA (SRE)', 'ITBench-AA SRE (incident response)'),
+    atlasFinance: bench('ATLAS-Finance-AA', 'ATLAS-Finance-AA (finance models in Excel)'),
     analystAgent: bench('AA-AnalystAgent', 'AA-AnalystAgent (spreadsheets & documents)'),
     cyberIndex: { label: 'AA Cyber Index', long: 'Artificial Analysis Cyber Index (defensive & offensive cybersecurity, 0–100)', fmt: one, better: 'high' },
     cweBench: bench('CWE-Bench-AA', 'CWE-Bench-AA (vulnerabilities by weakness class; part of the Cyber Index)'),
@@ -2011,6 +2020,7 @@
     enterpriseOps: 'From ServiceNow: multi-step enterprise workflows with live tools across email, calendar, Teams, drive, customer service, HR and IT. 1,117 tasks; strict success, no partial credit.',
     apexAgents: 'From Mercor: long, multi-application tasks from investment banking, consulting and corporate law in realistic work environments. 452 tasks; % that fully meet the rubric.',
     itBench: 'From IBM: find the root cause of a Kubernetes incident from a snapshot of alerts, events, traces and topology. 59 scenarios; precision, and 0 if a culprit is missed.',
+    atlasFinance: 'Excel models from scattered files. A Claude model judges.',
     analystAgent: 'Business and data-analyst questions answered by an agent running Python over real spreadsheets and documents. 80 private questions; counts only if right on all 5 attempts.',
     gdpval: 'Based on OpenAI\'s GDPval: the agent (with shell and web access) produces real work files — documents, slides, spreadsheets — for 44 occupations in 9 industries. 220 tasks; Elo from blind head-to-head comparisons.',
     briefcase: 'Artificial Analysis\' private benchmark: multi-week business projects with thousands of source files, where the agent produces spreadsheets, presentations and memos. 91 tasks; a combined Elo.',
@@ -2047,6 +2057,20 @@
     parameters: 'Total parameter count, for open-weights models that publish it.',
   };
   const EXT_DESC = {
+    argoBench: 'Join tables and read fields correctly. SQL, not Excel.',
+    argoBenchCost: 'What TextQL reports each question cost to answer.',
+    valsExcel: 'Build Excel finance models. Small gaps are just noise.',
+    valsExcelCost: 'What Vals reports each task cost.',
+    spreadsheetBench2: 'Fix and fill real workbooks. Every cell must be right.',
+    spreadsheetBench2Cost: 'What SpreadsheetBench reports each task cost.',
+    gdpXlsx: 'Answer questions across sheets. A Gemini model judges.',
+    zapierAutomation: 'Automate work across apps. Right 5 times out of 5.',
+    zapierAutomationCost: 'What Zapier reports each task cost.',
+    handbook: 'Follow company rules on approvals and records.',
+    dayjobAccounting: 'Accounting jobs, some on audit. A Claude model judges.',
+    aleBench: 'Hard optimisation puzzles, some about scheduling.',
+    valsFinance: 'Answer analyst questions from company filings. Not Excel.',
+    valsFinanceCost: 'What Vals reports each question cost.',
     weirdml: 'Agentic machine-learning engineering: explore unfamiliar data and build ML pipelines with limited data, unclear goals and little feedback. 11 hand-made tasks; scored on progress over tokens spent plus the final result.',
     weirdml2: 'Write PyTorch code for 17 unusual ML tasks, run in a sandbox with 5 attempts and feedback each; average best test accuracy.',
     llmChess: 'The model plays Black against a random player and the Komodo Dragon engine through a multi-step chat (view board, list moves, move): chess skill plus instruction following. Elo.',
@@ -2064,6 +2088,8 @@
     lmarenaSearch: 'LMArena Search: human preference votes on web-grounded search and synthesis tasks, with style control; Elo rating.',
   };
   const GROUPS = {
+    'Spreadsheets & data': ['atlasFinance'], // plus the sources in data/external.js that name this section
+    'Controls & automation': [],
     'Knowledge & reasoning': ['intelligence', 'myIndex', 'hleDiamond', 'hle', 'gpqa', 'critptHard', 'critptV2', 'critpt', 'omniscience', 'omniscienceAccuracy', 'hallucination', 'ifbench', 'mmmuPro', 'globalMmlu', 'mmluPro', 'aime25', 'math500'],
     'Coding & terminal': ['terminalBench40', 'frontierCode20', 'frontierCode', 'terminalBench21', 'terminalbenchHard', 'terminalBenchScience', 'scicode', 'livecodebench', 'code2video', 'aa3d'],
     'Agents & tool use': ['tau2', 'tauBanking', 'automationBench', 'enterpriseOps', 'apexAgents', 'itBench', 'analystAgent', 'cyberIndex', 'cweBench', 'deepsecBench', 'cybergym', 'decisionIndex'],
@@ -2078,7 +2104,7 @@
   for (const [k, d] of Object.entries(DESC)) if (METRICS[k]) METRICS[k].desc = d;
   for (const src of EXT) {
     METRICS['ext:' + src.key] = { label: FrontierScoring.canonicalBenchLabel('ext:' + src.key, src.label), long: src.long, fmt: EXT_FMT[src.fmt] || one, better: 'high', frac: !!src.frac, ext: src, desc: EXT_DESC[src.key] || '' };
-    GROUPS['Independent benchmarks'].push('ext:' + src.key);
+    GROUPS[Object.hasOwn(GROUPS, src.group) ? src.group : 'Independent benchmarks'].push('ext:' + src.key);
     if (src.cost) {
       METRICS['ext:' + src.cost.key] = { label: src.cost.label, long: src.cost.long, fmt: money, better: 'low', scale: 'log', ext: src, costOf: src.key, desc: EXT_DESC[src.cost.key] || '' };
       GROUPS.Cost.push('ext:' + src.cost.key);
@@ -2086,6 +2112,12 @@
   }
   const BENCH_GROUPS = Object.keys(GROUPS).filter((g) => g !== 'Cost' && g !== 'Tokens & speed');
   const isBench = (k) => k !== 'openness' && k !== 'myIndex' && BENCH_GROUPS.some((g) => GROUPS[g].includes(k));
+  // Topic sections: chosen by subject, so their members stay listed when "Active only" would hide them, and each row says which
+  // of today's top models can be compared at several effort levels. A source joins one by naming it in `group` (external.mjs).
+  const TOPICS = { 'Spreadsheets & data': 'excel', 'Controls & automation': 'internal controls compliance audit' }; // section -> extra search words
+  const topicOf = (k) => Object.keys(TOPICS).find((g) => GROUPS[g].includes(k));
+  const LEVELS_OF = new Map(); // 'metric|family' -> its effort levels with a result; cleared with the data (frontierOf)
+  const handPicked = (k) => !!topicOf(k) || !!METRICS[k]?.ext?.group; // also their own costs, and picks placed in other sections
   // When each metric last got a new result. Artificial Analysis doesn't date its evaluations, so it's the newest model
   // with a value: the day AA added it (from its changelog, which covers the latest additions), or else its release date.
   // Independent benchmarks carry their source's own date.
@@ -2150,7 +2182,7 @@
       return { m, date: d && d > cap ? cap : d, added: !!a && a >= (m.releaseDate || '') };
     }).filter((x) => x.date);
     for (const [k, M] of Object.entries(METRICS)) {
-      if (M.ext) { if (M.ext.updated) UPDATED.set(k, { date: M.ext.updated.slice(0, 10) }); continue; }
+      if (M.ext?.updated) { UPDATED.set(k, { date: M.ext.updated.slice(0, 10) }); continue; } // a source with no date falls through to its newest model
       if (k === 't3CostPerTurn') { if (DATA.t3CostMeta?.date) UPDATED.set(k, { date: DATA.t3CostMeta.date.slice(0, 10) }); continue; }
       if (k === 'myUsageCostPerTurn') { const d = usageIsoDay(usageTurnCostsPayload?.generatedAt); if (d) UPDATED.set(k, { date: d }); continue; }
       let best = null;
@@ -2164,7 +2196,7 @@
   function frontierOf() {
     const { frontier, fresh } = FrontierScoring.frontierFor(ALL, DATA.scrapedAt);
     FRONTIER = frontier;
-    COVERAGE.clear();
+    COVERAGE.clear(); LEVELS_OF.clear();
     const live = ALL.filter(m => !m.deprecated);
     for (const [key, metric] of Object.entries(METRICS)) {
       if (!isBench(key) && !metric.costOf) continue;
@@ -2223,9 +2255,9 @@
   };
   // "Everything the axis picker lists": included, and still on the frontier unless that inactive one was ticked on purpose.
   // A Choose-mode checkbox shows exactly this.
-  const pickerLists = (k) => benchIncluded(k) && (!S.activeOnly || isActive(k) || pickState().on.includes(k));
+  const pickerLists = (k) => benchIncluded(k) && (!S.activeOnly || isActive(k) || handPicked(k) || pickState().on.includes(k));
   // What the start alone would list, before any ticks
-  const seedLists = (k, seed) => gradeMeets(k, seed) && (!S.activeOnly || isActive(k));
+  const seedLists = (k, seed) => gradeMeets(k, seed) && (!S.activeOnly || isActive(k) || handPicked(k));
 
   // Any metric can go on either axis; the lists just lead with the usual choice.
   const Y_GROUPS = Object.keys(GROUPS), X_GROUPS = ['Cost', 'Tokens & speed', ...Y_GROUPS.filter((g) => g !== 'Cost' && g !== 'Tokens & speed')];
@@ -2315,7 +2347,7 @@
     if (BASIS === 'aa') return Object.entries(W).filter(([k]) => METRICS[k]);
     if (BASIS === 'custom') return Object.entries(knownMixWeights(S.customWeights));
     if (BASIS !== 'listed') return eligibleGrades(BASIS).map(card => [card.k, W[card.k] ?? 0.1]);
-    return BENCH_GROUPS.flatMap(g => GROUPS[g]).filter(k => isBench(k) && !PARTS.has(k) && pickerLists(k)).map(k => [k, W[k] ?? 0.1]);
+    return BENCH_GROUPS.flatMap(g => GROUPS[g]).filter(k => isBench(k) && !PARTS.has(k) && pickerLists(k) && !METRICS[k].ext?.group).map(k => [k, W[k] ?? 0.1]); // hand-picked boards stay out; Your mix can add them
   }
   function eligibleGrades(minimum) {
     return gradeRows.filter(card => card.eligible && METRICS[card.k] && GRADE_ORDER.indexOf(card.letter) <= GRADE_ORDER.indexOf(minimum));
@@ -2356,7 +2388,7 @@
       desc: BASIS === 'aa' ? 'Artificial Analysis\' Intelligence Index, unchanged. Pick a different "Your index" in the options (or under Subscription math) to recompute it from only the benchmarks you trust.'
         : BASIS === 'custom' ? (BASIS_KEYS.length ? `Your mix: ${list}. Models need measured results covering ${Math.round(S.customCover * 100)}% of the weight.` : 'Add benchmarks in Your mix to calculate an index.')
         : !BASIS_KEYS.length ? `No benchmark qualifies as "${BASES[BASIS]}" right now.${skipNote}`
-        : `${BASES[BASIS]}${BASIS === 'listed' ? ' (the benchmarks the axis picker includes, including ones you ticked and excluding ones you unticked)' : ', still run on the frontier'}, weighted: ${list}.${skipNote} Percentages count as they are; Elo and other scales are rescaled to 0–100. A model needs results covering 3/4 of the weight${FILL ? '; gaps are filled from the same model at the nearest effort level, scaled by their Intelligence Index (faded dots)' : ''}.`,
+        : `${BASES[BASIS]}${BASIS === 'listed' ? ' (the benchmarks the axis picker includes, including ones you ticked and excluding ones you unticked; outside boards added by topic stay out, but Your mix can add them)' : ', still run on the frontier'}, weighted: ${list}.${skipNote} Percentages count as they are; Elo and other scales are rescaled to 0–100. A model needs results covering 3/4 of the weight${FILL ? '; gaps are filled from the same model at the nearest effort level, scaled by their Intelligence Index (faded dots)' : ''}.`,
     });
     Object.assign(METRICS.myCost, {
       label: `Cost per task (${short})`, long: `Cost per task on your benchmarks (${short}), USD`,
@@ -4279,28 +4311,34 @@
   }
   // -> { groups, hidden (benchmarks left out of the list, or inactive while Active only is on) }
   function menuGroups(q, cur) {
-    const match = (k) => !q || `${METRICS[k].label} ${METRICS[k].long}`.toLowerCase().includes(q);
+    // a topic section's name or search words ("excel") find everything in it
+    const match = (k) => !q || `${METRICS[k].label} ${METRICS[k].long}${topicOf(k) ? ` ${topicOf(k)} ${TOPICS[topicOf(k)]}` : ''}`.toLowerCase().includes(q);
     // Choose mode shows every benchmark (and nothing else) so a box can be ticked. Searching still finds everything.
     // Otherwise the list is the starting grade plus ticks, minus unticks, and Active only hides retired ones
     // unless that one was ticked. The charted metric stays either way, and "Show them" lists the rest until the menu closes.
     let hidden = 0;
     const hasCurrentValues = (k) => k === 'myUsageCostPerTurn' || ALL.some((m) => !m.deprecated && Number.isFinite(m[k]));
-    const shown = (k) => hasCurrentValues(k) && (menuEditing ? isBench(k) : q || k === cur || pickerLists(k) || (menuPeek && isBench(k)) || (hidden++, false));
+    // A hand-picked benchmark's own cost is listed while that benchmark is on the other axis (or when searching)
+    const other = METRICS[menuKind === 'x' ? S.y : S.x];
+    const costFits = (k) => !METRICS[k].costOf || !METRICS[k].ext.group || q || k === cur || other?.ext === METRICS[k].ext;
+    const shown = (k) => hasCurrentValues(k) && costFits(k) && (menuEditing ? isBench(k) : q || k === cur || pickerLists(k) || (menuPeek && isBench(k)) || (hidden++, false));
     // "Newest first": most recently updated first within each section (sort is stable, so ties keep the usual order)
     const order = (items) => S.menuSort === 'date' ? items.sort((a, b) => (UPDATED.get(b.k)?.date || '').localeCompare(UPDATED.get(a.k)?.date || '')) : items;
     if (menuKind !== 'leaders') {
       const members = iiMembers(), iiKeys = new Set(['intelligence', ...members]);
       const half = ALL.filter((m) => !m.deprecated).length / 2;
+      // topic sections list what can be compared by effort first, and what waits for the leading model last
+      const byUse = (g, items) => TOPICS[g] ? items.sort((a, b) => topicRank(a.k) - topicRank(b.k)) : items;
       const groups = (menuKind === 'x' ? X_GROUPS : Y_GROUPS).map((g) => {
-        const items = order(GROUPS[g].filter((k) => !iiKeys.has(k) && match(k) && shown(k)).map((k) => {
+        const items = byUse(g, order(GROUPS[g].filter((k) => !iiKeys.has(k) && match(k) && shown(k)).map((k) => {
           const n = liveCount(k);
-          const meta = k === 'myUsageCostPerTurn' && !n ? (usageCred ? (usageBusy ? 'loading…' : 'private') : 'unlock below') : (n < half ? `${n} models` : '');
+          const meta = k === 'myUsageCostPerTurn' && !n ? (usageCred ? (usageBusy ? 'loading…' : 'private') : 'unlock below') : (TOPICS[g] ? effortsNote(k) : n < half ? `${n} models` : '');
           return { k, meta };
-        }));
+        })));
         // in Choose mode the section head ticks or unticks every benchmark it shows (all of them, or just the search matches)
         const keys = items.map((i) => i.k), on = keys.filter(pickerLists).length;
         const box = menuEditing && keys.length ? `<input type="checkbox" class="mh-box" data-keys="${esc(keys.join(' '))}" ${on === keys.length ? 'checked' : ''}${on && on < keys.length ? ' data-mixed' : ''} aria-label="Include every ${esc(g)} benchmark shown" title="Tick or untick every benchmark in this section${q ? ' that matches the search' : ''}" />` : '';
-        return { head: `${box}${esc(g)}<span class="n">${menuEditing ? `${on} of ${keys.length}` : 'updated'}</span>`, items };
+        return { head: `${box}${esc(g)}<span class="n">${menuEditing ? `${on} of ${keys.length}` : TOPICS[g] ? 'efforts compared' : 'updated'}</span>`, items };
       }).filter((g) => g.items.length);
       const keys = members.filter((k) => hasCurrentValues(k) && match(k)), on = keys.filter(pickerLists).length;
       const box = menuEditing && keys.length ? `<input type="checkbox" class="mh-box" data-keys="${keys.join(' ')}" ${on === keys.length ? 'checked' : ''}${on && on < keys.length ? ' data-mixed' : ''} aria-label="Include every AA Intelligence Index benchmark shown" />` : '';
@@ -4320,6 +4358,39 @@
     return { hidden, groups: [...groups.values()].sort((a, b) => b.items.length - a.items.length)
       .map((g) => ({ lead: true, head: `<i style="background:${g.color}"></i>${esc(g.name)}<span class="n">leads ${g.items.length}</span>`, items: order(g.items) })) };
   }
+  // ---------- effort coverage (topic sections) ----------
+  const LEVELS = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'], LETTERS = LEVELS.slice(1); // the hover card spells out Minimal only where there is one
+  const plainName = (m) => m.familyName.replace(/^Claude /, ''); // "Claude Opus 5.6" -> "Opus 5.6"
+  const pointVersion = (m) => plainName(m).match(/\d+\.\d+/)?.[0]; // "5.6"; a bare "4" (Gemini 4 Neon) is no help on its own
+  const firstName = (m) => plainName(m).replace(/^(GPT|Gemini)\b/, '').replace(/[\d.-]+/g, ' ').trim() || plainName(m); // "Opus", "Neon", "GPT-7"
+  function levelsOf(k, fam) {
+    const id = `${k}|${fam}`;
+    if (!LEVELS_OF.has(id)) { const src = METRICS[k]?.ext?.key, got = new Set(ALL.filter((m) => m.family === fam && !m.deprecated && Number.isFinite(m[k]) && !m.ext?.[src]?.guessed).map((m) => m.effort)); LEVELS_OF.set(id, LEVELS.filter((e) => got.has(e))); }
+    return LEVELS_OF.get(id);
+  }
+  // The model a missing result is judged against: the best-ranked top model that at least two topic benchmarks have tested, so a
+  // brand-new number one doesn't mark every row as missing on the day it launches.
+  const topicModel = () => FRONTIER.find((f) => Object.keys(TOPICS).flatMap((g) => GROUPS[g]).filter((k) => levelsOf(k, f.family).length).length >= 2) || FRONTIER[0];
+  // Waiting for that model's generation: a Sonnet 5.6 result counts when the leader is Opus 5.6
+  const topicWaiting = (k) => {
+    const lead = topicModel(), v = lead && pointVersion(lead);
+    return !!lead && !FRONTIER.some((f) => (f === lead || (v && pointVersion(f) === v)) && levelsOf(k, f.family).length);
+  };
+  const topicRank = (k) => topicWaiting(k) ? 2 : FRONTIER.some((f) => levelsOf(k, f.family).length >= 2) ? 0 : 1;
+  // "all top 5", "Opus, Sonnet", "1 effort each", "1 effort, no 5.6", or "older models"
+  function effortsNote(k) {
+    if (!FRONTIER.length) return '';
+    const tested = FRONTIER.filter((f) => levelsOf(k, f.family).length), several = tested.filter((f) => levelsOf(k, f.family).length >= 2);
+    if (several.length) return `<span class="cov-on">${several.length === FRONTIER.length ? `all top ${several.length}` : several.length > 2 ? `${several.length} of top ${FRONTIER.length}` : esc(several.map(firstName).join(', '))}</span>`;
+    if (!tested.length) return 'older models';
+    return topicWaiting(k) ? `1 effort, no ${esc(pointVersion(topicModel()) || firstName(topicModel()))}` : '1 effort each';
+  }
+  // Phones have no hover card, so the exact levels for that model go under the description.
+  const levelsLine = (k) => { const got = levelsOf(k, topicModel()?.family); return got.length ? `<span class="cov-line">${esc(plainName(topicModel()))}: ${got.join(', ')}</span>` : ''; };
+  const levelsTable = (k) => `<div class="note">Effort levels tested</div><table class="cov-table">${FRONTIER.map((f) => {
+    const got = levelsOf(k, f.family);
+    return `<tr><td>${esc(plainName(f))}</td><td class="n">${got.length ? `${got.includes('minimal') ? 'minimal ' : ''}<span class="cov">${LETTERS.map((e) => `<b${got.includes(e) ? ' class="on"' : ''}>${EFFORT_SHORT[e]}</b>`).join('')}</span>` : 'not yet'}</td></tr>`;
+  }).join('')}</table><div class="note">Best scores</div>`;
   function renderMenu() {
     if (!menuKind) return;
     const cur = menuKind === 'x' ? S.x : S.y;
@@ -4341,7 +4412,7 @@
       g.items.map(({ k, meta }) => {
         const bench = isBench(k), listed = pickerLists(k);
         const box = menuEditing && bench && !(g.ii && k === 'intelligence') ? `<input type="checkbox" class="mi-box" tabindex="-1" ${listed ? 'checked' : ''} aria-hidden="true" />` : '';
-        return `<div class="mi${g.ii ? ' ii' : ''}${g.ii && k === 'intelligence' ? ' composite' : ''}${!isActive(k) ? ' inactive' : ''}${bench && !listed && (menuEditing || menuPeek || g.ii) ? ' left-out' : ''}" role="option" data-k="${esc(k)}" aria-selected="${k === cur}"${menuEditing ? ` aria-checked="${listed}"` : ''}><span class="mi-label">${box}${esc(METRICS[k].label)}${g.ii ? k === 'intelligence' ? iiTag(`all ${iiMembers().length} combined${DATA.index?.since ? ', since ' + fmtDay(DATA.index.since, true) : ''}`) : iiTag(iiVersion(k)) + (!listed ? iiTag('not in your list') : '') : menuKind === 'leaders' && indexW()[k] != null ? iiTag('AA-II', `In AA's Intelligence Index ${DATA.index?.version || ''} at ${Math.round(indexW()[k]*100)}%`) : iiFormer(k)}${gradeChip(k)}${benchFresh.has(k) ? ' <span class="pill-new" title="Updated since your last visit">NEW</span>' : ''}</span><span class="mi-meta">${meta}</span><span class="mi-date" title="${esc(updatedNote(k))}">${esc(updatedDay(k))}</span>${descOf(k) ? `<span class="mi-desc">${esc(descOf(k))}</span>` : ''}</div>`;
+        return `<div class="mi${g.ii ? ' ii' : ''}${g.ii && k === 'intelligence' ? ' composite' : ''}${(topicOf(k) ? topicWaiting(k) : !isActive(k)) ? ' inactive' : ''}${bench && !listed && (menuEditing || menuPeek || g.ii) ? ' left-out' : ''}" role="option" data-k="${esc(k)}" aria-selected="${k === cur}"${menuEditing ? ` aria-checked="${listed}"` : ''}><span class="mi-label">${box}${esc(METRICS[k].label)}${g.ii ? k === 'intelligence' ? iiTag(`all ${iiMembers().length} combined${DATA.index?.since ? ', since ' + fmtDay(DATA.index.since, true) : ''}`) : iiTag(iiVersion(k)) + (!listed ? iiTag('not in your list') : '') : menuKind === 'leaders' && indexW()[k] != null ? iiTag('AA-II', `In AA's Intelligence Index ${DATA.index?.version || ''} at ${Math.round(indexW()[k]*100)}%`) : iiFormer(k)}${gradeChip(k)}${benchFresh.has(k) ? ' <span class="pill-new" title="Updated since your last visit">NEW</span>' : ''}</span><span class="mi-meta">${meta}</span><span class="mi-date" title="${esc(updatedNote(k))}">${esc(updatedDay(k))}</span>${descOf(k) ? `<span class="mi-desc">${esc(descOf(k))}${topicOf(k) ? levelsLine(k) : ''}</span>` : ''}</div>`;
       }).join('')).join('')
       + (menuEditing ? ''
         : peeked ? `<div class="mi-more" role="button" tabindex="0">Showing ${peeked} not in your list (greyed) · <u>Hide them</u></div>`
@@ -4435,7 +4506,7 @@
       `<div class="note">${esc(countText)} · ${M.better === 'low' ? 'lower' : 'higher'} is better${M.ext ? ` · by ${esc(M.ext.by)}` : card ? ` · by ${esc(card.maker)}` : ''}</div>` +
       (card ? `<p class="verdict"><b>Grading v2 · ${gradeText(card)}</b> · ${esc(card.reason)}</p>` : '') +
       (UPDATED.has(k) ? `<div class="note">${esc(updatedNote(k))}</div>` : '') +
-      (activeNote(k) ? `<div class="note">${esc(activeNote(k))}</div>` : '') +
+      (topicOf(k) && FRONTIER.length ? levelsTable(k) : activeNote(k) ? `<div class="note">${esc(activeNote(k))}</div>` : '') +
       (top.length ? `<table>${top.map((m, i) => `<tr><td>${i + 1}</td><td><i style="background:${familyColor(m)}"></i>${esc(m.familyName)}<span class="eff">${effortTag(m)}${m.estimated ? ' · est.' : ''}</span></td><td class="n">${M.fmt(m[k])}</td></tr>`).join('')}</table>` : '');
     mtip.style.display = 'block';
     const mr = menu.getBoundingClientRect(), ir = item.getBoundingClientRect(), tr = mtip.getBoundingClientRect();

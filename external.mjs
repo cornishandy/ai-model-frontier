@@ -92,6 +92,130 @@ async function loadLmArena(config) {
   };
 }
 
+// ---------- hand-picked boards (sources that name a `group`) ----------
+// Each reads the numbers a public page or file already shows. Check a site's terms before adding one.
+const getPlain = (url) => get(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; benchmark-reader/1.0)' } });
+// Names a board writes differently from Artificial Analysis. Anthropic's brand is added by rule ("Opus 5.5").
+const ALIAS = new Map(Object.entries({
+  'amazon ergo 1.0': 'amazon-ergo', 'ergo 1.0': 'amazon-ergo', 'ergo-1.0': 'amazon-ergo', 'beam 1.0': 'reflection-beam', 'beam-1.0': 'reflection-beam', 'beam-1.0-501b-a23b': 'reflection-beam',
+  'hy4': 'tencent-hy4', 'hy hy4': 'tencent-hy4', 'hy4 flash': 'tencent-hy4-flash', 'hy4-flash': 'tencent-hy4-flash',
+  'mistral 5 flash': 'mistral-5-0-flash', 'mistral large 4.0': 'mistral-large-4', 'muse wonder 1.0': 'muse-wonder', 'muse ember 1.0': 'muse-ember',
+  'muse-glimmer-1.5-30b': 'muse-glimmer-1-5', 'gemini 3.1 pro': 'gemini-3-1-pro-preview',
+  'nemotron 3 ultra': 'nemotron-3-ultra-550b-a55b', 'nemotron-3.5-super-vl-120b-a12b': 'nemotron-3-5-super-vl',
+}));
+const boardFam = (s) => {
+  const t = String(s).trim();
+  return ALIAS.get(t.toLowerCase()) ?? (/^(opus|sonnet|haiku|fable)\b/i.test(t) ? `claude ${t}` : t);
+};
+// A page that changes its layout can still yield a few rows, or numbers in other units. Better the last good copy than those.
+function boardLooksRight(meta, rows, before) {
+  if (meta.frac && rows.some((r) => !(r.value >= 0 && r.value <= 1))) throw new Error('a score outside 0–100%');
+  if (before && rows.length < before.length / 2) throw new Error(`only ${rows.length} rows, was ${before.length}`);
+}
+const share = (v) => { const x = n(v); return x == null ? null : x / 100; }; // 68.9 -> 0.689, and no number stays no number
+const day = (d) => (typeof d === 'string' && d ? ymd(d) : null);
+const scoredRows = (rows) => rows.filter((r) => Number.isFinite(r.value));
+const plainText = (s) => s.replace(/<[^>]+>/g, ' ').replace(/&#x27;|&#39;/g, "'").replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+
+// Argo-Bench: the scores sit in one of the home page's script files, whose hashed name changes with each release.
+async function loadArgo() {
+  const base = 'https://argo-bench.com/';
+  const home = await (await getPlain(base)).text();
+  const files = [...new Set([...home.matchAll(/["'(]\.?\/?(_app\/immutable\/[\w./-]+\.js)/g)].map((m) => m[1]))];
+  for (const f of files.reverse()) {
+    const js = await (await getPlain(base + f)).text();
+    const at = js.indexOf("JSON.parse('[{\"id\":");
+    if (at < 0 || !js.includes('"rungs"')) continue;
+    const from = at + "JSON.parse('".length;
+    const models = JSON.parse(js.slice(from, js.indexOf("')", from)).replace(/\\'/g, "'").replace(/\\\\/g, '\\'));
+    return {
+      updated: day(js.match(/"(20\d\d-\d\d-\d\d)T[\d:]+\+00:00"/)?.[1]),
+      rows: scoredRows(models.flatMap((m) => m.rungs.map((r) => ({
+        name: m.name, fam: boardFam(m.name),
+        // The site labels DeepSeek V4.1 Flash's top setting "Max", though its data says xhigh.
+        effort: /^deepseek-v4\.1-flash/.test(m.id) && r.effort === 'xhigh' ? 'max' : effortOf(r.effort),
+        value: share(r.score), cost: n(r.cost),
+      })))),
+    };
+  }
+  throw new Error('Argo-Bench: no script file with scores');
+}
+
+// Vals: component props in the page, serialised as [type, value]. The main board for every model, plus the effort sweep only
+// where it used the whole test set: its default row is the board's own run (same score, error and cost), and the other rows have
+// an error of the same size. The other sweeps ran on a fixed subset, whose scores aren't comparable with the board's.
+async function loadVals(slug, id) {
+  const html = await (await getPlain(`https://www.vals.ai/benchmarks/${slug}`)).text();
+  const unescape = (s) => s.replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  const decode = (v) => {
+    if (!Array.isArray(v) || v.length !== 2 || !Number.isInteger(v[0])) return v;
+    const [t, x] = v;
+    if (t === 1) return x.map(decode);
+    return x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).map(([k, y]) => [k, decode(y)])) : x;
+  };
+  const islands = [...html.matchAll(/<astro-island[^>]*? props="([^"]*)"[^>]*>/g)].flatMap((m) => {
+    try { return [Object.fromEntries(Object.entries(JSON.parse(unescape(m[1]))).map(([k, v]) => [k, decode(v)]))]; } catch { return []; } // some other component
+  });
+  // Several components carry the board; one of them also says which effort each model ran at.
+  const boards = islands.map((p) => p.benchmarkView).filter((v) => v?.tasks?.overall && v.metadata?.benchmark_id === id);
+  const view = boards.find((v) => Object.values(v.tasks.overall).some((m) => 'reasoning_effort' in m)) ?? boards[0];
+  if (!view) throw new Error(`Vals: no ${id} board on the page`);
+  const sweeps = Map.groupBy(islands.find((p) => Array.isArray(p.records) && p.records[0]?.effort)?.records || [], (r) => r.model);
+  const rows = [];
+  for (const [model, m] of Object.entries(view.tasks.overall)) {
+    const name = model.replace(/^.*\//, ''), sweep = sweeps.get(model) || [], main = sweep.find((r) => r.is_default);
+    const sameRun = main && main.score === m.accuracy && main.se === m.stderr && main.cost_per_test === m.cost_per_test;
+    if (sameRun) rows.push(...sweep.filter((r) => r.se < m.stderr * 1.25).map((r) => ({ name: r.label, fam: boardFam(name), effort: effortOf(r.effort), value: share(r.score), cost: n(r.cost_per_test) })));
+    else rows.push({ name, fam: boardFam(name), effort: effortOf(m.reasoning_effort ?? m.compute_effort), value: share(m.accuracy), cost: n(m.cost_per_test) });
+  }
+  return { updated: day(view.metadata.updated), rows: scoredRows(rows) };
+}
+
+// SpreadsheetBench 2 Verified: the main file only, where every model runs in the same agent. The site's other files run the
+// same models in other agents, so mixing them would blend different set-ups under one name.
+async function loadSpreadsheetBench2() {
+  const base = 'https://spreadsheetbench.github.io/data/';
+  const board = (await (await getPlain(base + 'leaderboards.json')).json()).find((b) => b.id === 'v2-verified');
+  if (!board) throw new Error('SpreadsheetBench 2: no v2-verified board');
+  const list = (await (await getPlain(base + board.file)).json()).filter((r) => r.scaffold === 'mini-swe-agent');
+  return { updated: latest(list.map((r) => r.date)), rows: scoredRows(list.map((r) => ({ name: r.model, fam: boardFam(r.model), effort: effortOf(r.effort), value: share(r.score), cost: n(r.cost_per_task) }))) };
+}
+
+// Surge AI: its page template carries several boards, so take the one titled exactly as asked. The pages give no date.
+async function loadSurge(slug, title) {
+  const html = await (await getPlain(`https://surgehq.ai/benchmarks/${slug}`)).text();
+  const at = html.indexOf(`${title} Leaderboard<`), end = html.indexOf('More benchmarks', at); // other boards follow that heading
+  if (at < 0 || end < 0) throw new Error(`Surge: no "${title} Leaderboard"`);
+  const rows = html.slice(at, end).split('role="listitem"').slice(1).map((r) => {
+    const brand = plainText(r.match(/head-rank-table-brand">([\s\S]*?)<\/div><\/div>/)?.[1] || ''), model = plainText(r.match(/head-rank-table-name"><div[^>]*>([\s\S]*?)<\/div>/)?.[1] || '');
+    const score = n(r.match(/data-score=""[^>]*>([\d.]+)</)?.[1]), [, base, note] = model.match(/^(.*?)(?:\s*\(([^)]*)\))?$/);
+    return { name: `${brand} ${model}`, fam: boardFam(base.toLowerCase().startsWith(brand.toLowerCase()) ? base : `${brand} ${base}`), effort: effortOf(String(note || '').replace(/reasoning|adaptive\//gi, '')), value: share(score) };
+  });
+  return { updated: null, rows: scoredRows(rows) };
+}
+
+// Zapier: its cost chart labels every configuration "Claude Opus 5.6 (Max): 63.0%, mastery 29.2% at $1.95 per task".
+async function loadZapier() {
+  const html = (await (await getPlain('https://zapier.com/benchmarks')).text()).replace(/&#x24;/g, '$').replace(/&amp;/g, '&').replace(/\u00ad|&shy;/g, '');
+  const rows = new Map();
+  for (const [, name, effort, score, cost] of html.matchAll(/aria-label="([^":]+?)(?: \((Minimal|Low|Medium|High|XHigh|Max|None)\))?: ([\d.]+)%, mastery [\d.]+% at \$([\d.]+) per task"/g))
+    rows.set(`${name}|${effort}`, { name: effort ? `${name} (${effort})` : name, fam: boardFam(name.replace(/^(Claude \w+ \d+)\.0$/, '$1')), effort: effortOf(effort), value: +score / 100, cost: +cost });
+  return { updated: null, rows: [...rows.values()] };
+}
+
+// ALE-Bench: Sakana AI publishes its results file for download. Scores are contest performance ratings, one attempt per problem.
+async function loadAle() {
+  const res = await getPlain('https://sakanaai.github.io/ALE-Bench-Leaderboard/data/results_summary.json');
+  const tail = /-(no-thinking|minimal|low|medium|high|xhigh|max)$/;
+  return {
+    updated: day(res.headers.get('last-modified')),
+    rows: scoredRows((await res.json()).map((m) => {
+      const base = m.model_name.replace(tail, ''), effort = m.model_name.match(tail)?.[1]?.replace('no-thinking', 'none');
+      return { name: m.model_name, fam: boardFam(base.replace(/^claude-(\d+(?:\.\d+)?)-(\w+)$/, 'claude-$2-$1')), effort: effortOf(effort), value: Math.round(m.overall_results.find((r) => r.num_self_refine === 1)?.performance?.all?.mean) };
+    })),
+  };
+}
+
 const SOURCES = [
   {
     key: 'weirdml', label: 'WeirdML v3', long: 'WeirdML v3 (agentic ML engineering; score ×100)', fmt: 'score', frac: true,
@@ -239,6 +363,56 @@ const SOURCES = [
     url: 'https://lmarena.ai/leaderboard/search', by: 'LMArena',
     load: () => loadLmArena('search_style_control'),
   },
+  {
+    key: 'argoBench', group: 'Spreadsheets & data', label: 'Argo-Bench', long: 'Argo-Bench (linked company tables)', fmt: 'pct', frac: true,
+    cost: { key: 'argoBenchCost', label: 'Argo-Bench cost per task', long: 'Cost per Argo-Bench question (USD)' },
+    url: 'https://argo-bench.com', by: 'TextQL',
+    load: loadArgo,
+  },
+  {
+    key: 'valsExcel', group: 'Spreadsheets & data', label: 'Vals Excel Modeling', long: 'Vals Excel Modeling v1.1 (finance models)', fmt: 'pct', frac: true,
+    cost: { key: 'valsExcelCost', label: 'Vals Excel Modeling cost per task', long: 'Cost per Vals Excel Modeling task (USD)' },
+    url: 'https://www.vals.ai/benchmarks/emb-v1-1', by: 'Vals AI',
+    load: () => loadVals('emb-v1-1', 'emb_v1_1'),
+  },
+  {
+    key: 'spreadsheetBench2', group: 'Spreadsheets & data', label: 'SpreadsheetBench 2', long: 'SpreadsheetBench 2 Verified (real workbooks)', fmt: 'pct', frac: true,
+    cost: { key: 'spreadsheetBench2Cost', label: 'SpreadsheetBench 2 cost per task', long: 'Cost per SpreadsheetBench 2 task (USD)' },
+    url: 'https://spreadsheetbench.github.io/leaderboard/', by: 'Renmin University, Ant Group and Aptura AI',
+    load: loadSpreadsheetBench2,
+  },
+  {
+    key: 'gdpXlsx', group: 'Spreadsheets & data', label: 'GDP.xlsx', long: 'GDP.xlsx (questions across sheets)', fmt: 'pct', frac: true,
+    url: 'https://surgehq.ai/benchmarks/gdp-xlsx', by: 'Surge AI',
+    load: () => loadSurge('gdp-xlsx', 'GDP.xlsx'),
+  },
+  {
+    key: 'zapierAutomation', group: 'Controls & automation', label: 'AutomationBench (Zapier)', long: 'AutomationBench 1.5, run by Zapier (right 5 times out of 5)', fmt: 'pct', frac: true,
+    cost: { key: 'zapierAutomationCost', label: 'AutomationBench (Zapier) cost per task', long: 'Cost per AutomationBench task, run by Zapier (USD)' },
+    url: 'https://zapier.com/benchmarks', by: 'Zapier',
+    load: loadZapier,
+  },
+  {
+    key: 'handbook', group: 'Controls & automation', label: 'HANDBOOK.md', long: 'HANDBOOK.md (following company rules)', fmt: 'pct', frac: true,
+    url: 'https://surgehq.ai/benchmarks/handbook', by: 'Surge AI',
+    load: () => loadSurge('handbook', 'HANDBOOK.md Agents'),
+  },
+  {
+    key: 'dayjobAccounting', group: 'Controls & automation', label: 'DAYJOB: Accounting', long: 'DAYJOB: Accounting (audit and controls included)', fmt: 'pct', frac: true,
+    url: 'https://surgehq.ai/benchmarks/dayjob-accounting', by: 'Surge AI',
+    load: () => loadSurge('dayjob-accounting', 'DAYJOB: Accounting'),
+  },
+  {
+    key: 'aleBench', group: 'Coding & terminal', label: 'ALE-Bench', long: 'ALE-Bench (optimisation contests)', fmt: 'elo',
+    url: 'https://sakanaai.github.io/ALE-Bench-Leaderboard/', by: 'Sakana AI',
+    load: loadAle,
+  },
+  {
+    key: 'valsFinance', group: 'Work & documents', label: 'Vals Finance Agent', long: 'Vals Finance Agent v2.1 (company filings)', fmt: 'pct', frac: true,
+    cost: { key: 'valsFinanceCost', label: 'Vals Finance Agent cost per task', long: 'Cost per Vals Finance Agent question (USD)' },
+    url: 'https://www.vals.ai/benchmarks/fabv2-1', by: 'Vals AI',
+    load: () => loadVals('fabv2-1', 'finance_agent_v2_1'),
+  },
 ];
 
 export async function scrapeExternal(file, log = () => {}) {
@@ -250,6 +424,7 @@ export async function scrapeExternal(file, log = () => {}) {
     try {
       const { rows, updated } = await load();
       if (!rows.length) throw new Error('no rows');
+      if (meta.group) boardLooksRight(meta, rows, prevBy.get(meta.key)?.rows);
       // No date this time (e.g. GitHub's API was busy): the previous one still holds if nothing changed.
       const old = prevBy.get(meta.key), same = old && JSON.stringify(old.rows) === JSON.stringify(rows);
       sources.push({ ...meta, fetchedAt: new Date().toISOString(), updated: updated || (same && old.updated) || null, rows });

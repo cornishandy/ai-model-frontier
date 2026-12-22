@@ -69,6 +69,18 @@ Interactive charts built from the [Artificial Analysis](https://artificialanalys
   [ARC-AGI-3 and ARC-AGI-2](https://arcprize.org/leaderboard) (score and cost per task; ARC Prize Foundation),
   [SimpleBench](https://simple-bench.com),
   [LMArena Text, WebDev, Vision and Search](https://lmarena.ai/leaderboard).
+- **Topic sections**: hand-picked benchmarks listed under the Intelligence Index. Each row says which of the top five models can be
+  compared at several effort levels (hover, or the line under the name on a phone, gives the levels). They stay listed under
+  "Active only", greyed while the leading model's generation has no result, and are graded but left out of the lab ranking and the
+  grade-based indexes (`role: 'specialist'` in `scoring.js`). A benchmark's own cost per task is offered on the other axis while
+  that benchmark is charted. A source joins a section by naming it in `group` (`external.mjs`).
+  - *Spreadsheets & data*: ATLAS-Finance-AA (from Artificial Analysis), [Argo-Bench](https://argo-bench.com),
+    [Vals Excel Modeling](https://www.vals.ai/benchmarks/emb-v1-1), [SpreadsheetBench 2 Verified](https://spreadsheetbench.github.io/leaderboard/),
+    [GDP.xlsx](https://surgehq.ai/benchmarks/gdp-xlsx).
+  - *Controls & automation*: [AutomationBench](https://zapier.com/benchmarks) (Zapier's own board: right in all 5 runs),
+    [HANDBOOK.md](https://surgehq.ai/benchmarks/handbook), [DAYJOB: Accounting](https://surgehq.ai/benchmarks/dayjob-accounting).
+  - Also hand-picked: [Vals Finance Agent](https://www.vals.ai/benchmarks/fabv2-1) (Work & documents),
+    [ALE-Bench](https://sakanaai.github.io/ALE-Bench-Leaderboard/) (Coding & terminal).
 - **What's new**: the Artificial Analysis changelog (models added, articles), with "+ Chart" to plot a new model.
   When the data (on opening the page, or after "Update data") brings entries you haven't seen, or an active benchmark's
   "last updated" date has moved on since you last looked, a toast and confetti announce them (no confetti with reduced

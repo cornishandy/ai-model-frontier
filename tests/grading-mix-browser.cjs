@@ -213,7 +213,7 @@ async function scenario(browser, name, options) {
     assert.match(tableText, /MKA Climb WSR/);
     assert.match(tableText, /VIALS Score/);
     const rawKeys = await page.locator('#gradeRows > tr').evaluateAll(els => els.map(el => el.dataset.bench));
-    assert.equal(rawKeys.length, 67);
+    assert.equal(rawKeys.length, 67 + 10); // the general benchmarks, plus the hand-picked ones
     const visible = tableText + await page.locator('#mixCard').innerText();
     for (const key of rawKeys) {
       if (key.startsWith('ext:') || /[a-z][A-Z]/.test(key)) assert.ok(!visible.includes(key), `Leaked benchmark key ${key}`);

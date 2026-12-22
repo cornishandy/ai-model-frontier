@@ -36,12 +36,14 @@ for (const card of cards) {
   validateAuditEntry(card.k, card);
 }
 if (AA_DATA.scrapedAt === '2026-11-16T18:51:17.514Z') {
-  assert.equal(cards.length, 67);
+  // Specialist cards (hand-picked topics) are extra: every earlier card stays exactly as it was.
+  const frozen = cards.filter(c => c.role !== 'specialist');
+  assert.equal(frozen.length, 67);
   assert.equal(eligibleB.length, 19);
-  assert.deepEqual(Object.fromEntries([...new Set(cards.map(c => c.letter))].map(letter => [letter, cards.filter(c => c.letter === letter).length])),
+  assert.deepEqual(Object.fromEntries([...new Set(frozen.map(c => c.letter))].map(letter => [letter, frozen.filter(c => c.letter === letter).length])),
     { A: 18, B: 14, C: 12, D: 13, F: 7, '—': 3 });
   // Frozen review fixture covers every score, pillar, cap, label and evidence chain.
-  const fields = cards.map(c => [c.k, c.label, c.letter, c.rawSum, c.score, c.eligible, c.p1, c.p2, c.p3, c.p4, c.p5, c.p6, c.reason]);
+  const fields = frozen.map(c => [c.k, c.label, c.letter, c.rawSum, c.score, c.eligible, c.p1, c.p2, c.p3, c.p4, c.p5, c.p6, c.reason]);
   assert.equal(createHash('sha256').update(JSON.stringify(fields)).digest('hex'), 'a837381c53b2383d93f916182d07d5dad57cbc41b2a1ed6cfe86bdf5a2148a3b');
   assert.match(byKey('ext:gameArenaWerewolf').reason, /top 3: — \(no frontier models\)/);
 }
