@@ -297,7 +297,7 @@ async function round2(c,w,desktop) {
     await p.locator('#xRel').selectOption('median');await p.locator('#yRel').selectOption('best');
     await p.reload();await p.waitForFunction(()=>window.__bundleC?.geom);
     assert.equal(await p.locator('#xRel').inputValue(),'median');assert.equal(await p.locator('#yRel').inputValue(),'best');
-    p.once('dialog',d=>d.accept('Bundle C round trip'));await p.locator('#setMore').click();await p.locator('#setSave').click();
+    p.once('dialog',d=>d.accept('Bundle C round trip'));await p.locator('#setMore').click();await p.locator('#setSave').click();await p.waitForFunction(()=>document.querySelector('#setSelect').value==='Bundle C round trip');
     await p.locator('#xRel').selectOption('off');await p.locator('#yRel').selectOption('off');
     await p.locator('#setSelect').selectOption('');await p.locator('#setSelect').selectOption('Bundle C round trip');
     assert.equal(await p.locator('#xRel').inputValue(),'median');assert.equal(await p.locator('#yRel').inputValue(),'best');

@@ -288,13 +288,16 @@
   .setbar > * { border: 0; border-radius: 0; background: transparent; padding: 0 9px; min-width: 0; }
   .setbar > * + * { border-left: 1px solid var(--border); }
   .setbar > :first-child { border-radius: 6px 0 0 6px; } .setbar > :last-child { border-radius: 0 6px 6px 0; }
-  .setbar select { field-sizing: content; max-width: 170px; padding-right: 3px; font-weight: 600; text-overflow: ellipsis; }
-  .setbar button { color: var(--ink-2); } .setbar button:hover:not(:disabled) { color: var(--ink); }
+  .setbar select { field-sizing: content; max-width: 170px; padding-right: 3px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  .setbar button { flex: none; color: var(--ink-2); } .setbar button:hover:not(:disabled) { color: var(--ink); }
   .setbar button:disabled { opacity: 1; color: color-mix(in srgb, var(--ink) 38%, transparent); }
   .setbar :focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
-  #setUpdate[data-due], #syncBtn[data-due] { color: var(--ink); font-weight: 600; }
-  #setUpdate[data-due]::after, #syncBtn[data-due]::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 5px; border-radius: 50%; background: var(--accent); vertical-align: 2px; }
-  #syncBtn[data-due="error"]::after { background: var(--s8); }
+  #setUpdate { min-width: 62px; } #setUpdate[data-due] { color: var(--ink); font-weight: 600; }
+  #setUpdate[data-due]::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 5px; border-radius: 50%; background: var(--accent); vertical-align: 2px; }
+  .ask { border: 1px solid var(--border); border-radius: 12px; padding: 18px; max-width: min(400px, calc(100vw - 32px)); background: var(--surface); color: var(--ink); box-shadow: 0 18px 50px rgba(0, 0, 0, .24); } .ask::backdrop { background: rgba(0, 0, 0, .28); }
+  .ask p { margin: 0 0 14px; font-size: 14px; line-height: 1.45; text-wrap: pretty; } .ask div { display: flex; flex-wrap: wrap; gap: 8px; } .ask button { min-height: 34px; padding: 0 14px; } .ask #askMine { background: var(--ink); color: var(--surface); border-color: var(--ink); } .ask.gone #askMine { background: var(--s8); border-color: var(--s8); color: #fff; } .ask #askLater { background: none; border-color: transparent; color: var(--ink-2); } .ask #askLater[hidden] { display: none; }
+  @media (pointer: coarse) { .ask button { min-height: 44px; flex: 1; } .ask #askLater { flex-basis: 100%; margin-bottom: -8px; } }
+  #setUpdate[data-due="error"]::after { background: var(--s8); }
   #setMore { width: 30px; padding: 0; display: inline-grid; place-items: center; } #setMore svg { width: 14px; fill: currentColor; }
   .set-menu { inset: auto; margin: 0; width: 196px; padding: 5px; }
   .set-menu:not(:popover-open) { display: none; }
@@ -711,7 +714,11 @@
   button.linkish { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; color: var(--ink); text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 3px; }
   button.linkish:hover { background: none; text-decoration-color: currentColor; }
   @media (pointer: coarse) { .mi-box { width: 21px; height: 21px; } .menu.ticking .mi { min-height: 44px; } .mi-tick { min-width: 46px; } #avgDone { min-height: 40px; padding-inline: 14px; } }
-  #avgFrom { max-width: 160px; text-overflow: ellipsis; }
+  .from-row { display: flex; align-items: center; gap: 6px 10px; flex: 1 1 100%; min-width: 0; min-height: 31px; font-size: 12px; color: var(--ink-2); } .from-row[hidden] { display: none; }
+  .from-row label:first-child { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; white-space: nowrap; } #avgFrom { min-width: 0; max-width: 176px; font-weight: 600; text-overflow: ellipsis; } .from-row .linkish { font-size: 12.5px; white-space: nowrap; }
+  .namer { flex-wrap: wrap; } .namer #groupName { flex: 1 1 120px; font: inherit; font-size: 13px; } .namer button { min-height: 28px; } .namer .becomes { flex: 1 1 100%; margin: 0; } .namer .becomes b { color: var(--ink); font-weight: 600; }
+  .menu.ticking #menuSearch { flex: 1 1 120px; } .menu.naming :is(#menuSearch, .hide-set, .menu-list, .menu-foot) { opacity: .42; pointer-events: none; } #groupSave:not(:disabled) { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+  @media (pointer: coarse) { .from-row, .from-row .linkish, .namer button, #avgFrom { min-height: 40px; } .namer #groupName { font-size: 16px; min-height: 40px; } }
   .mi-more { margin-top: 4px; padding: 8px 12px 4px; border-top: 1px solid var(--border); color: var(--muted); font-size: 11px; cursor: pointer; }
   /* benchmark report cards: a letter grade beside each benchmark */
   .grade { display: inline-block; min-width: 17px; margin-left: 6px; padding: 0 4px; border-radius: 4px; font-size: 10px; font-weight: 700; line-height: 15px; text-align: center; color: #fff; background: var(--muted); vertical-align: 1px; }
@@ -941,7 +948,7 @@
     header h1 { font-size: 15px; }
     /* second row: source link + data age, with the "what's new" button at its end */
     header::after { content: ''; order: 9; flex-basis: 100%; }
-    header .setbar { order: 10; flex: 1 1 0; height: 34px; font-size: 13px; }
+    header .setbar { order: 10; flex: 1 1 0; min-width: 0; height: 34px; font-size: 13px; }
     header .setbar select { flex: 1 1 auto; max-width: none; font-size: 16px; }
     header .setbar button { padding: 0 12px; } header #setMore { width: 40px; padding: 0; }
     header #whatsNew { order: 11; padding: 0 11px; height: 34px; font-size: 13px; }
@@ -1221,9 +1228,8 @@
 <header>
   <h1>AI Model Frontier</h1>
   <div class="setbar" role="group" aria-label="Saved set">
-    <select id="setSelect" aria-label="Saved set" title="Load a saved set: its models, efforts, axes, average and display options"></select>
-    <button type="button" id="setUpdate" >Save</button>
-    <button type="button" id="syncBtn">Sync</button>
+    <select id="setSelect" aria-label="Saved set" title="Load a saved set: its models, efforts, axes, benchmarks and display options"></select>
+    <button type="button" id="setUpdate"><span id="saveWord" aria-live="polite">Save</span></button>
     <button type="button" id="setMore" popovertarget="setMenu" aria-label="More for saved sets" title="Save as, delete, export, import"><svg viewBox="0 0 16 4" aria-hidden="true"><circle cx="2" cy="2" r="1.4"/><circle cx="8" cy="2" r="1.4"/><circle cx="14" cy="2" r="1.4"/></svg></button>
   </div>
   <div class="sub-head">
@@ -1672,19 +1678,29 @@
   <button type="button" id="setSave">Save as…</button>
   <button type="button" id="setRevert" hidden>Go back</button>
   <button type="button" id="setDelete">Delete</button>
+  <button type="button" id="syncNow">Sync now</button>
   <button type="button" id="setExport">Export all</button>
   <button type="button" id="setImport">Import…</button>
   <button type="button" id="tokenShare" hidden title="Send a link that lets another device (e.g. your phone) save to GitHub too">Send to phone</button>
   <p class="note" id="syncStatus" role="status"></p>
 </div>
+<dialog class="ask" id="askBox" aria-labelledby="askText"><form method="dialog"><p id="askText"></p><div><button value="mine" id="askMine"></button><button value="theirs" id="askTheirs"></button><button value="" id="askLater"></button></div></form></dialog>
 <input type="file" id="importFile" accept="application/json" hidden />
 <div id="scrim"></div>
 <div id="tooltip"></div>
 <div class="menu" id="menu" role="dialog" hidden>
   <div class="menu-head" id="menuHead">
     <div class="seg menu-tabs" id="menuTabs" role="group" aria-label="What Y shows" hidden><button type="button" data-v="avg">Average of my picks</button><button type="button" data-v="one">One benchmark</button></div>
+    <div class="from-row" id="avgStart" hidden>
+      <label title="Replace the ticks below with one of your groups or a ready-made choice. AA's index and the grades follow the data by themselves until you change a tick."><span>Start from</span><select id="avgFrom"></select></label>
+      <button type="button" class="linkish" id="groupNew" title="Give these ticks a name, to use them in any set">Save as group</button>
+    </div>
+    <form class="from-row namer" id="groupForm" hidden autocomplete="off">
+      <input type="text" id="groupName" maxlength="40" placeholder="Name this group" aria-label="Name of the group" enterkeyhint="done" />
+      <button type="submit" id="groupSave">Save</button><button type="button" id="groupCancel">Cancel</button>
+      <p class="becomes" id="groupBecomes" hidden></p>
+    </form>
     <input type="search" id="menuSearch" placeholder="Search…" autocomplete="off" title="Type to filter; arrow keys move, Enter picks, Esc closes" />
-    <label class="inline" id="avgStart" hidden title="Replace the ticks below with a ready-made choice. AA's index and the grades follow the data by themselves until you change a tick."><span>Start from</span><select id="avgFrom"></select></label>
     <div class="seg lead-by" id="leadBySeg" title="Group benchmarks by the leading model or its lab"><button data-v="model" title="Group by the leading model">By model</button><button data-v="lab" title="Group by the leading model's lab">By lab</button></div>
     <div class="seg" id="menuSortSeg" title="Order within each section"><button data-v="date" title="Most recently updated first, within each section">Newest first</button><button data-v="default" title="The usual order, with related benchmarks together">Default order</button></div>
     <span class="hide-set" role="group" aria-label="Hide from this list"><span aria-hidden="true">Hide</span><button type="button" class="chip" id="activeOnly" aria-label="Hide old benchmarks">old</button><button type="button" class="chip" id="hideOdd" aria-label="Hide odd benchmarks">odd</button></span>
@@ -2338,7 +2354,9 @@
   // it has one, 10% (its usual weight) otherwise, and a model needs results covering 3/4 of the weight. "Cost per task, your
   // benchmarks" averages AA's per-evaluation costs the same way, over the
   // picked benchmarks AA publishes a cost for (its index evaluations). The value-for-money measures use both.
-  const picksWord = () => `${BASIS_KEYS.length} pick${BASIS_KEYS.length === 1 ? '' : 's'}`;
+  // The benchmark group these picks are, or ''. Worked out from the ticks each time, so a name never stays on a list it no longer fits.
+  let groupName = '', lastGroup = '', findGroup = () => ''; // lastGroup: the one these ticks started from, offered as the name to replace. findGroup is set once the saved groups are loaded
+  const picksWord = () => groupName || `${BASIS_KEYS.length} pick${BASIS_KEYS.length === 1 ? '' : 's'}`;
   const BASES = { custom: 'My picks', aa: 'AA\'s index', A: 'Grade A only', B: 'Grade B or better', C: 'Grade C or better' };
   const BASIS_SHORT = { get custom() { return picksWord(); }, aa: 'AA\'s index', A: 'grade A', B: 'grade B or better', C: 'grade C or better' };
   const INDEX_W = { briefcase: 0.15, automationBench: 0.05, terminalBench40: 0.1, frontierCode20: 0.15, omniscience: 0.15, gdpPdf: 0.05, hleDiamond: 0.1, critptHard: 0.1, terminalBenchScience: 0.15 }; // as of v5.0, if the data lacks them
@@ -2422,7 +2440,7 @@
     const list = BASIS_KEYS.map(([k, w]) => `${METRICS[k].label} ${Math.round((100 * w) / total)}%`).join(', ');
     const costed = COST_KEYS.map((k) => METRICS[k].label);
     Object.assign(METRICS.myIndex, {
-      label: BASIS === 'custom' ? `Average of ${BASIS_KEYS.length ? short : 'my picks'}` : BASIS === 'aa' ? 'AA’s index' : `Grade ${BASIS}${BASIS === 'A' ? '' : '+'} average`, long: BASIS === 'custom' ? `Average of your ${short}${weightMode() === 'equal' ? '' : ', weighted'}, 0–100` : `Average of ${BASIS_KEYS.length} benchmarks (${short}), 0–100`,
+      label: groupName ? `${groupName} average` : BASIS === 'custom' ? `Average of ${BASIS_KEYS.length ? short : 'my picks'}` : BASIS === 'aa' ? 'AA’s index' : `Grade ${BASIS}${BASIS === 'A' ? '' : '+'} average`, long: groupName ? `${groupName} average${weightMode() === 'equal' ? '' : ', weighted'}, 0–100` : BASIS === 'custom' ? `Average of your ${short}${weightMode() === 'equal' ? '' : ', weighted'}, 0–100` : `Average of ${BASIS_KEYS.length} benchmarks (${short}), 0–100`,
       desc: BASIS === 'aa' ? 'Artificial Analysis\' own Intelligence Index. Open the Y menu and tick benchmarks to average your own choice instead.'
         : !BASIS_KEYS.length ? 'Nothing is ticked yet. Open the Y menu and tick the benchmarks to average.'
         : `The average of ${list}. Percentages count as they are; Elo and other scales are rescaled to 0–100. A model needs results covering ${Math.round((BASIS === 'custom' ? S.customCover : COVER) * 100)}% of it${FILL ? '; missing ones are estimated from the same model at the nearest effort level (faded dots)' : ''}.`,
@@ -2511,7 +2529,7 @@
     const fee = PLAN_FEE;
     ranges.clear(); variants.clear();
     for (const m of ALL) (variants.get(m.family) || variants.set(m.family, []).get(m.family)).push(m);
-    BASIS_KEYS = basisKeys();
+    BASIS_KEYS = basisKeys(); groupName = BASIS === 'custom' && BASIS_KEYS.length ? findGroup() : ''; if (groupName) lastGroup = groupName;
     // The cost of a task on your picks, averaged over those that publish one. At API prices outside costs count too; a plan's price
     // only fits the tokens Artificial Analysis measured. What is worked out from API prices (tasks per dollar, the plan card) always
     // uses them all, whatever price the chart shows.
@@ -2781,8 +2799,8 @@
     if (!usesYourIndex()) { el.innerHTML = ''; el.hidden = $('explainPanel').hidden = true; return; }
     const total = BASIS_KEYS.reduce((a, [, w]) => a + w, 0), pcts = wholePercents(BASIS_KEYS.map(([, w]) => w / (total || 1))), share = new Map(BASIS_KEYS.map(([k], i) => [k, pcts[i]]));
     const mode = weightMode(), n = BASIS_KEYS.length, both = members.filter((k) => share.has(k)).length;
-    const title = BASIS === 'aa' ? `AA’s index ${ver}` : BASIS === 'custom' ? `Average of your ${picksWord()}` : `Average of ${n} benchmarks, ${BASIS_SHORT[BASIS]}`;
-    const facts = !n ? 'nothing ticked yet' : [n > 1 && (mode === 'equal' ? 'each counts equally' : mode === 'aa' ? 'AA’s weights' : 'your own weights'), BASIS !== 'aa' && both && (n === 1 ? 'from AA’s index' : `${both === n ? 'all' : both} from AA’s index`)].filter(Boolean).join(', ');
+    const title = BASIS === 'aa' ? `AA’s index ${ver}` : groupName ? `${groupName} average` : BASIS === 'custom' ? `Average of your ${picksWord()}` : `Average of ${n} benchmarks, ${BASIS_SHORT[BASIS]}`;
+    const facts = !n ? 'nothing ticked yet' : [groupName && `${n} benchmark${n === 1 ? '' : 's'}`, n > 1 && (mode === 'equal' ? 'each counts equally' : mode === 'aa' ? 'AA’s weights' : 'your own weights'), BASIS !== 'aa' && both && (n === 1 ? 'from AA’s index' : `${both === n ? 'all' : both} from AA’s index`)].filter(Boolean).join(', ');
     const names = BASIS_KEYS.slice(0, 12).map(([k]) => `<span data-k="${esc(k)}" title="${esc(brief(k))}">${esc(METRICS[k].label)}${mode === 'equal' ? '' : ` ${share.get(k)}%`}</span>`).join(', ') + (n > 12 ? ` and ${n - 12} more` : '');
     el.innerHTML = `<div class="ii-heading"><b>${esc(title)}</b><span>${facts}</span><button type="button" class="linkish" data-pick>Change</button><button type="button" class="linkish" data-explain aria-expanded="${!$('explainPanel').hidden}" aria-controls="explainPanel">How it’s worked out</button></div>${names ? `<div class="avg-names">${names}</div>` : ''}${BASIS_SWAPS.length ? `<div class="avg-swaps">${esc(BASIS_SWAPS.join(' · '))}</div>` : ''}`;
   }
@@ -3050,8 +3068,8 @@
   }
 
   // ---------- sync ----------
-  // Saved sets live in a private (secret) GitHub gist so every device has the same list. The page reads it once when it
-  // opens; after that nothing happens until you press Sync. Reading needs nothing; saving back needs a GitHub token with
+  // Saved sets live in a private (secret) GitHub gist so every device has the same list. The page reads it when it opens
+  // and when you come back to it; Save writes to it. Reading needs nothing; saving back needs a GitHub token with
   // only the "gist" permission, once per device ("Send to phone" hands this device's token to another one).
   const SYNC_GIST = 'a339af8bc76faf44020b123eed68f4f1', SYNC_FILE = 'aa-charts-sync.json';
   const TOKEN_KEY = 'aa-charts:gh-token', BASE_KEY = 'aa-charts:synced-sets';
@@ -3157,40 +3175,39 @@
     ? { ...cleanSet, subPlans: { ...localSet.subPlans } }
     : cleanSet;
   const unsynced = () => !same(publicSets(sets), publicSets(base));
-  const gist = (method, body) => fetch(`https://api.github.com/gists/${SYNC_GIST}${method === 'GET' ? '?t=' + Date.now() : ''}`, {
+  const gist = (method, body, signed = !!body) => fetch(`https://api.github.com/gists/${SYNC_GIST}${method === 'GET' ? '?t=' + Date.now() : ''}`, {
     method, cache: 'no-store', body: body && JSON.stringify(body),
     // reads go without the token, so a revoked one can't block them; only saving needs it
-    headers: { Accept: 'application/vnd.github+json', ...(body ? { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } : {}) },
+    headers: { Accept: 'application/vnd.github+json', ...(signed ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
   });
+  // The Save button says how it went, right where you pressed it; the "more" menu has the longer version
+  let sayTimer = 0;
+  function saveSays(text, hold = 1800) {
+    clearTimeout(sayTimer); $('saveWord').textContent = text;
+    if (hold) sayTimer = setTimeout(() => { $('saveWord').textContent = 'Save'; }, hold);
+  }
   function setSync(state, detail = '') {
     const el = $('syncStatus');
     if (!state) state = unsynced() ? 'unsynced' : 'synced';
+    syncState = state;
     el.textContent = {
-      loading: 'Sync: checking GitHub…', saving: 'Sync: saving…',
-      synced: `Saved sets match GitHub${lastSyncOk ? ' · checked ' + ago(lastSyncOk) : ''}`,
-      unsynced: token ? 'Changes not synced yet — press Sync' : 'Changes not synced — press Sync to allow saving from this device',
-      offline: `Sync unavailable (${detail}) — using this device's copy`,
-      error: `Sync failed: ${detail}`,
+      loading: 'Checking your other devices…', saving: 'Sending to your other devices…',
+      synced: token ? `The same on all your devices${lastSyncOk ? ' · checked ' + ago(lastSyncOk) : ''}` : 'What you save stays in this browser.',
+      unsynced: token ? 'Not on your other devices yet. Save sends it.' : 'What you save stays in this browser.',
+      offline: `Couldn’t check your other devices (${detail}). This is this device’s copy.`,
+      error: `Saved here, not on your other devices: ${detail}`,
     }[state];
     el.classList.toggle('error', state === 'offline' || state === 'error');
-    const btn = $('syncBtn'), due = state === 'error' ? 'error' : !syncing && unsynced() ? 'yes' : '';
-    btn.disabled = syncing; btn.title = el.textContent;
-    if (due) btn.dataset.due = due; else delete btn.dataset.due;
+    $('syncNow').textContent = token ? 'Sync now' : 'Turn on syncing…'; $('syncNow').disabled = syncing;
     $('tokenShare').hidden = !token;
+    markSave();
   }
+  let syncState = '', markSave = () => {}; // set once the saved sets are ready: the dot on Save
   // Three-way merge by set name on typed public projections: device-local subPlans never triggers false conflicts
   // or leaves the device, while genuine edits and deletions sync cleanly.
   // mine(name, theirs) decides when a set changed (or was deleted) both here and elsewhere: true keeps this device's.
   function merge(remote, mine = () => true) {
-    const cleanRemote = publicSets(remote), cleanLocal = publicSets(sets), cleanBase = base ? publicSets(base) : null;
-    if (!cleanBase) {
-      const out = {};
-      for (const n of new Set([...Object.keys(sets), ...Object.keys(cleanRemote)])) {
-        if (cleanRemote[n]) out[n] = withLocalSubPlans(cleanRemote[n], sets[n]);
-        else if (sets[n]) out[n] = sets[n];
-      }
-      return out;
-    }
+    const cleanRemote = publicSets(remote), cleanLocal = publicSets(sets), cleanBase = publicSets(base);
     const out = {};
     for (const n of new Set([...Object.keys(cleanBase), ...Object.keys(sets), ...Object.keys(cleanRemote)])) {
       const localUnchanged = same(cleanLocal[n], cleanBase[n]);
@@ -3206,45 +3223,120 @@
     }
     return out;
   }
+  // Without the token GitHub allows 60 reads an hour, shared by everything on this connection. Past that, one with the token
+  const look = async () => { const res = await gist('GET'); return token && [403, 429].includes(res.status) ? gist('GET', null, true) : res; };
   function useSets(next) {
     if (same(next, sets)) return;
-    sets = next; store(SETS_KEY, JSON.stringify(sets));
+    const was = sets; sets = next; store(SETS_KEY, JSON.stringify(sets));
     if (S.activeSet && !sets[S.activeSet] && !BUILTIN_SETS[S.activeSet]) { S.activeSet = ''; save(); }
-    renderSetSelect();
+    stayInGroup(was); renderSetSelect(); refreshGroups();
   }
-  // upload = false: the read when the page opens. true: the Sync button, which also saves this device's changes.
-  async function sync(upload) {
-    if (syncing) return;
-    syncing = true; setSync('loading');
+  // A set that began to use a group on one side, while the group was replaced on the other, moves along, like the sets that were known to use
+  // it. One that still has the old picks where the group was replaced, and here too, was put back there on purpose: it stays. And one that
+  // didn't change on its side holds the same picks by chance.
+  // -> the ones that moved: { name: [its group, the set as it was] }
+  function keepTogether(next, remote, open) {
+    const was = publicSets(base), mine = publicSets(sets), moved = {};
+    for (const [side, other] of [[mine, remote], [remote, mine]]) for (const n of Object.keys(next)) {
+      if (isGroup(n) || !side[n] || same(side[n], was[n]) || !same(cleanOf(next[n]), side[n])) continue;
+      const g = Object.keys(side).find((g) => isGroup(g) && next[g] && !(g in open) && usesIt(side[n], side[g]) && !sameRecipe(side[g], next[g])
+        && !(was[g] && [was, side, other].every((there) => there[n] && usesIt(there[n], was[g]))));
+      if (g) { moved[n] = [g, next[n]]; next[n] = { ...next[n], ...recipeOf(next[g]) }; }
+    }
+    return moved;
+  }
+  const cleanOf = (set) => publicSets({ set }).set || {}; // as it is sent
+  const listed = (names) => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  // What a set or group is called in a question
+  const calledIt = (n) => isGroup(n) ? `the group “${n.slice(GROUP.length)}”` : `“${n}”`;
+  // upload = false: the read when the page opens. true: after every save, and "Sync now".
+  // ask = false: nothing is asked; what changed in two places stays open until you press Save.
+  // told: what you answered, and which versions that was about
+  async function sync(upload, ask = upload, told = {}) {
+    if (syncing) return false;
+    syncing = true; setSync('loading'); let ok = false;
     try {
-      const res = await gist('GET');
-      if (!res.ok) throw new Error(res.status === 404 ? 'gist not found' : 'HTTP ' + res.status);
-      const rawRemote = JSON.parse((await res.json()).files?.[SYNC_FILE]?.content || '{}').sets || {};
-      const cleanRemote = publicSets(rawRemote);
-      const open = {}; // changed in both places: until you choose, this device keeps its own and remembers what both started from
-      useSets(merge(cleanRemote, (n, theirs) => {
-        if (!upload) { open[n] = base?.[n]; return true; }
-        return !sets[n] ? !confirm(`“${n}” was changed on another device after you deleted it here.\n\nOK brings it back with those changes. Cancel deletes it everywhere.`)
-          : confirm(theirs ? `“${n}” was changed here and on another device.\n\nOK keeps the one from this device. Cancel takes the other one.` : `“${n}” was deleted on another device, but you changed it here.\n\nOK keeps yours. Cancel deletes it here too.`);
-      }));
+      let cleanRemote, open, keep, fresh = false, slow = false;
+      while (!fresh) { // until nothing came between looking at the shared copy and writing: another device may have saved meanwhile
+        let seen; while (seen !== asking) { seen = asking; await seen; } // questions that are on the screen, or wait for their turn, go first
+        const at = Date.now(), res = await look();
+        if (!res.ok) throw new Error(res.status === 404 ? 'gist not found' : 'HTTP ' + res.status);
+        cleanRemote = publicSets(JSON.parse((await res.json()).files?.[SYNC_FILE]?.content || '{}').sets || {});
+        if (asking !== seen) continue; // one came up since
+        if (Date.now() - at > 5000 && !slow) { slow = true; continue; } // the phone slept, or the browser's own question was open. Once: it can also be a slow connection
+        fresh = true; open = {}; keep = {}; const answers = {}; // open: changed in both places; until you choose, this device keeps its own and remembers what both started from
+        merge(cleanRemote, (n, theirs) => { keep[n] = theirs; return true; });
+        const clash = Object.entries(keep).sort(([a], [b]) => isGroup(b) - isGroup(a)), alone = (set) => { const { basis, customWeights, customCover, basisFill, ...rest } = set; return rest; };
+        // a set that only changed along with its group, on both devices, goes where the group goes: one question for all of them
+        const along = (n, theirs) => !isGroup(n) && sets[n] && theirs && clash.find(([g, other]) => isGroup(g) && sets[g] && other && usesIt(sets[n], sets[g]) && usesIt(theirs, other) && same(alone(cleanOf(sets[n])), alone(theirs)))?.[0];
+        for (const [n, theirs] of clash) {
+          const lead = along(n, theirs), mates = isGroup(n) ? clash.filter(([m, other]) => along(m, other) === n) : [], what = `${calledIt(n)}${mates.length ? `, with ${listed(mates.map(([m]) => `“${m}”`))},` : ''}`.replace(/^t/, 'T');
+          const about = JSON.stringify([[n, theirs], ...mates].map(([m, other]) => [m, sets[m] ? cleanOf(sets[m]) : null, other ?? null])); let answer = lead ? answers[lead] : '';
+          if (!lead && ask) {
+            if (told[n] && (!told[n].answer || told[n].about === about)) answer = told[n].answer; // closed stays closed
+            else {
+              fresh = false; answer = await choose(...(!sets[n] ? [`You deleted ${calledIt(n)} here, but it was changed on another device since.`, 'Delete it everywhere', 'Bring it back', true]
+                : theirs ? [`${what} was changed here and on another device.`, 'Keep this one', 'Take the other one'] : [`${what} was deleted on another device, but you changed it here.`, 'Keep it', 'Delete it here too']));
+              told[n] = { answer, about };
+            }
+          }
+          answers[n] = answer; keep[n] = answer !== 'theirs'; if (!answer) open[n] = base?.[n];
+        }
+      }
+      const next = merge(cleanRemote, (n) => keep[n]); alsoChanged(keepTogether(next, cleanRemote, open), next); useSets(next);
       const moved = followSet();
       base = JSON.parse(JSON.stringify({ ...cleanRemote, ...open })); store(BASE_KEY, JSON.stringify(base)); lastSyncOk = new Date().toISOString();
-      if (upload && unsynced() && token) {
+      // an open question leaves the other device's version where it is, though it too moves with its group; everything else goes out
+      const wire = publicSets(sets); for (const n of Object.keys(open)) if (cleanRemote[n]) wire[n] = cleanRemote[n]; else delete wire[n];
+      keepTogether(wire, cleanRemote, open);
+      const wireSets = publicSets(wire);
+      if (upload && token && !same(wireSets, cleanRemote)) {
         setSync('saving');
-        const wireSets = publicSets(sets);
         const content = JSON.stringify({ version: 2, updatedAt: new Date().toISOString(), sets: wireSets }, null, 1);
         const put = await gist('PATCH', { files: { [SYNC_FILE]: { content } } });
         // 404 here means the token can't write gists (e.g. a fine-grained token without the Gists permission)
         if ([401, 403, 404].includes(put.status)) {
           token = ''; try { localStorage.removeItem(TOKEN_KEY); } catch {}
-          throw new Error(`GitHub rejected the token (HTTP ${put.status}); it needs the "gist" permission. Press Sync to enter a new one`);
+          throw new Error(`GitHub rejected the token (HTTP ${put.status}); it needs the "gist" permission. Choose “Turn on syncing” to enter a new one`);
         }
         if (!put.ok) throw new Error('HTTP ' + put.status);
-        base = JSON.parse(JSON.stringify(wireSets)); store(BASE_KEY, JSON.stringify(base));
+        base = JSON.parse(JSON.stringify({ ...wireSets, ...open })); store(BASE_KEY, JSON.stringify(base));
       }
-      syncing = false; setSync();
-      if (upload || moved) { $('syncBtn').textContent = moved ? 'Updated' : 'Synced'; setTimeout(() => { $('syncBtn').textContent = 'Sync'; }, 1800); }
-    } catch (err) { syncing = false; setSync(upload ? 'error' : 'offline', err.message); if (upload) $('setMenu').showPopover?.(); } // say why it failed
+      if (upload && !again) store(UNSENT_KEY, ''); syncing = false; setSync();
+      if (upload && Object.keys(open).length) saveSays('Saved here'); else if (moved) saveSays('Updated'); else if (upload) saveSays(syncOnly ? 'Synced' : 'Saved');
+      ok = true;
+    } catch (err) {
+      syncing = false; if (upload) store(UNSENT_KEY, '1'); setSync(upload ? 'error' : 'offline', /failed to fetch|load failed|networkerror/i.test(err.message) ? 'no connection' : err.message);
+      if (upload) { saveSays('Saved here, not synced', 4000); if (!token) $('setMenu').showPopover?.(); } // a refused token needs you; a lost connection doesn't
+    }
+    if (again) { again = false; ok = await sync(true, true, told); }
+    return ok;
+  }
+  // Something changed while sending: it goes out right after. A send that failed, or was cut short, is tried again the next time the page opens.
+  let again = false, syncOnly = false;
+  const UNSENT_KEY = 'aa-charts:unsent';
+  // onlySync: nothing on the screen was saved by this press, so it doesn't say so
+  function send(onlySync = false) { store(UNSENT_KEY, '1'); syncOnly = onlySync; saveSays(onlySync ? 'Syncing…' : 'Saving…', 0); if (syncing) again = true; else sync(true); }
+  // What the other devices saved comes in, and what couldn't be sent last time goes out. Never over changes of your own, and nothing is asked
+  const catchUp = () => asking.then(() => sync(false)).then((ok) => { if (ok && token && readKey(UNSENT_KEY) && unsynced()) return sync(true, false); });
+  // Two clear choices, in the page's own words. Closing it decides nothing: -> 'mine', 'theirs' or ''. `gone`: the first one deletes.
+  // `later`: the button that closes it, where neither choice is "leave it as it is"
+  // One question at a time: the next one waits, so an answer never counts for two
+  let asking = Promise.resolve();
+  function choose(question, mine, theirs, gone = false, later = 'Not now') {
+    const turn = asking.then(() => new Promise((done) => {
+      const d = $('askBox'); d.returnValue = ''; d.classList.toggle('gone', gone);
+      $('askText').textContent = question; $('askMine').textContent = mine; $('askTheirs').textContent = theirs; $('askLater').textContent = later; $('askLater').hidden = !later;
+      d.addEventListener('close', () => done(d.returnValue), { once: true }); d.showModal(); $(gone ? 'askTheirs' : 'askMine').focus();
+    }));
+    asking = turn.catch(() => {}); return turn;
+  }
+  // The browser's own boxes stop this page, while other tabs and devices go on. After one, what was read from the shared copy before it no
+  // longer counts, whatever the answer. And before anything is written, take over what the other tabs saved: that arrives a moment later
+  const afterBox = () => { asking = asking.then(() => new Promise((done) => setTimeout(done, 40))).then(() => { base = load(BASE_KEY, base); sets = load(SETS_KEY, sets); }); return asking; };
+  // Asks about a set or group, and once more if it changed while the question was open, in another tab for example
+  async function askAbout(n, ask) {
+    for (;;) { const seen = JSON.stringify(sets[n]), answer = await ask(); if (answer !== 'mine' || !sets[n] || JSON.stringify(sets[n]) === seen) return answer; }
   }
   function askToken() {
     if (confirm('To save changes from this device, create a GitHub token with only the "gist" permission (no expiration is easiest), then paste it on the next screen.\n\nOpen GitHub to create one now?')) window.open(TOKEN_URL, '_blank');
@@ -3252,9 +3344,9 @@
     if (t) { token = t; store(TOKEN_KEY, t); }
     return !!t;
   }
-  async function syncButton() {
-    if (!token && unsynced() && !askToken()) return;
-    await sync(true);
+  function syncNow() {
+    if (!token && !askToken()) return;
+    send(true);
   }
   // Hand this device's token to another one as a link (#sync-token=…). The part after # never leaves the browser.
   async function shareToken() {
@@ -3265,7 +3357,7 @@
     catch { prompt('Copy this link and open it on the other device (it contains your gist token):', url); }
   }
   // the #sync-token= link was taken out of the address bar and stored by the first script in <head>
-  if (window.HANDOFF?.['sync-token']) setTimeout(() => alert(HANDOFF['sync-token'] === 'ok' ? 'Saving is now allowed on this device. Press Sync after changing a saved set.'
+  if (window.HANDOFF?.['sync-token']) setTimeout(() => alert(HANDOFF['sync-token'] === 'ok' ? 'This device can now sync. Save also sends your saved sets and groups to your other devices.'
     : 'That sync link is incomplete, so nothing was saved: send it again from the other device.'), 300);
 
   // Each picker returns a raw value and, when there is one, the model to mark. New definitions belong only here.
@@ -4201,7 +4293,7 @@
     for (const key of ['basis', 'basisFill', 'customWeights', 'customCover', 'rowLayout', 'rowMetric', 'rowScale', 'changeLabels', 'changeFront', 'changeAsX', 'changeAsY', 'valueStyle', 'curve', 'rangeAlpha', 'tierPct', 'tierHalf', 'tierRing']) S[key] = snap[key] ?? DEFAULT_STATE[key];
     subLegacyNotice = null;
     fixMixState(); fixAxes(); fixMarks();
-    undos = []; mixDrag = null;
+    undos = []; mixDrag = null; lastGroup = ''; // another set's ticks: they didn't start from the last group
     SUB_PLANS = S.subPlans; applyBasis(); syncControls(); $('subPlansWrap').querySelectorAll('select').forEach((sel) => { sel.value = S.subPlans[sel.dataset.lab] || 'median'; });
     maybeLoadUsageForAxis();
     updateMixUrl(); save(); renderList(); render(); renderBenchmarks(); renderUsage();
@@ -4235,21 +4327,64 @@
     setView(false); if (edited) setView(true);
   }
   function renderSetSelect() {
-    const names = Object.keys(sets).sort();
+    const names = Object.keys(sets).filter((n) => !isGroup(n)).sort();
     const opt = (n) => `<option value="${esc(n)}" ${n === S.activeSet ? 'selected' : ''}>${esc(n)}${n === S.activeSet && dirty ? ' (edited)' : ''}</option>`;
     $('setSelect').innerHTML = `<option value="">Saved sets</option>` +
       (names.length ? `<optgroup label="My sets">${names.map(opt).join('')}</optgroup>` : '') +
       `<optgroup label="Presets">${Object.keys(BUILTIN_SETS).map(opt).join('')}</optgroup>`;
     const own = !!sets[S.activeSet];
-    $('setDelete').disabled = !own; $('setRevert').hidden = !own || !dirty; $('setRevert').textContent = `Go back to saved “${S.activeSet}”`; $('setUpdate').title = !own ? 'Save what you see now as a new set' : dirty && picksToSave() ? `“${S.activeSet}” doesn’t hold your ticked benchmarks yet: Save adds them` : `Save what you see now over “${S.activeSet}”`;
-    $('setUpdate').toggleAttribute('data-due', own && dirty);
+    $('setDelete').disabled = !own; $('setRevert').hidden = !own || !dirty; $('setRevert').textContent = `Go back to saved “${S.activeSet}”`;
+    markSave();
     $('setDelete').textContent = own ? `Delete “${S.activeSet}”` : 'Delete';
   }
-  const persistSets = () => { store(SETS_KEY, JSON.stringify(sets)); setSync(); };
+  // Saving also sends: on a device that may save to GitHub, every change to a set or a group goes to the other devices right away
+  markSave = () => {
+    const own = sets[S.activeSet], b = $('setUpdate'), failed = syncState === 'error';
+    b.title = failed ? `${$('syncStatus').textContent}. Press to try again.` : !own ? 'Save what you see now as a new set' : `${dirty && picksToSave() ? `“${S.activeSet}” doesn’t hold your ticked benchmarks yet: Save adds them` : `Save what you see now over “${S.activeSet}”`}${token ? ', on all your devices' : ''}`;
+    if (syncing) return; // the dot stays as it was until it's clear how it went
+    const due = failed ? 'error' : (own && dirty) || (token && unsynced()) ? 'yes' : '', was = b.dataset.due;
+    if (due) b.dataset.due = due; else delete b.dataset.due;
+    if (due === 'yes' && !was && /^(Saved|Updated|Synced)/.test($('saveWord').textContent)) saveSays('Save', 0); // changed since it said so
+  };
+  const persistSets = () => { store(SETS_KEY, JSON.stringify(sets)); setSync(); if (token) send(); else saveSays('Saved here'); };
+  // A benchmark group is kept with the saved sets, under this name in front of its own, so it syncs, merges and asks about changes made on
+  // two devices like they do. It holds which benchmarks count and how much. Older versions of this page show it as a set.
+  const GROUP = 'Benchmarks: ', isGroup = (n) => n.startsWith(GROUP), groupNames = () => Object.keys(sets).filter(isGroup).map((n) => n.slice(GROUP.length)).sort((a, b) => a.localeCompare(b));
+  // The same benchmarks with the same shares, however the weights are written
+  const shares = (weights) => { const now = {}; for (const [k, w] of Object.entries(tidyWeights(weights))) now[currentKey(k)] = (now[currentKey(k)] || 0) + w; const all = Object.values(now).reduce((a, b) => a + b, 0) || 1; return Object.entries(now).map(([k, w]) => `${k} ${(w / all).toFixed(3)}`).sort().join(); };
+  // Which benchmarks, how much each counts, and how a model with missing scores is treated: the whole recipe, so it draws the same everywhere
+  const groupNow = () => ({ basis: 'custom', customWeights: tidyWeights(S.customWeights), customCover: S.customCover, basisFill: S.basisFill !== false });
+  const useGroup = (g) => { S.basis = 'custom'; S.customWeights = tidyWeights(g.customWeights); S.customCover = mixCover(g.customCover ?? DEFAULT_STATE.customCover); S.basisFill = g.basisFill !== false; };
+  const groupsHold = (weights) => groupNames().some((g) => shares(sets[GROUP + g].customWeights) === shares(weights));
+  // The set on show changed along with its group. That is no edit of yours, and no change made elsewhere. But if another device's
+  // version was waiting under changes of your own (`moved`), it still is: Save has to ask about it
+  function setFollows(moved) {
+    if (moved) return renderSetSelect();
+    // `shown` is empty in a page opened with changes of your own. Then the set itself says what it would show, if it holds every setting:
+    // one saved by an older version may lack the very one you changed
+    const set = sets[S.activeSet], view = JSON.parse(viewNow()), whole = Object.keys(view).every((k) => k in set || k === 'subPlans');
+    const from = shown ? JSON.parse(shown) : whole ? { ...view, subPlans: {}, ...set, autoBasePts: 0 } : null, then = from ? JSON.stringify({ ...from, ...groupNow() }) : '';
+    S.setSeen = JSON.stringify(set); shown = then; if (viewNow() === then) setView(false); keepState(); renderSetSelect();
+  }
+  // This view has the picks of a group, and the group was replaced elsewhere: it takes the new ones, like the sets do. Whatever else you
+  // changed in it stays. If its set only changed along with the group, there is nothing left to ask about when you save
+  function stayInGroup(was) {
+    const g = GROUP + groupName, n = S.activeSet; if (!groupName || !was[g] || !sets[g] || sameRecipe(was[g], sets[g]) || (sets[n] && !dirty)) return; // a view without changes of your own shows its set
+    if (was[n] && sets[n] && usesIt(was[n], was[g]) && !usesIt(sets[n], sets[g])) return; // its set was taken out of the group there
+    const along = was[n] && sets[n] && JSON.stringify(was[n]) === S.setSeen && same(cleanOf({ ...was[n], ...recipeOf(sets[g]) }), cleanOf(sets[n]));
+    useGroup(sets[g]); applyBasis(); if (along) setFollows(); else keepState();
+    updateMixUrl(); syncControls(); renderList(); render(); renderUsage(); renderBenchmarks();
+  }
+  // The groups changed, here or on another device: the name on the chart follows
+  function refreshGroups() { const was = groupName; if (takeBack && !undoFits()) { takeBack = null; pickNote = ''; } applyBasis(); if (groupName !== was) { syncControls(); render(); renderBenchmarks(); } else if (menuKind) renderMenu(); }
+  const sameRecipe = (a, b) => shares(a.customWeights || {}) === shares(b.customWeights || {}) && mixCover(a.customCover ?? DEFAULT_STATE.customCover) === mixCover(b.customCover ?? DEFAULT_STATE.customCover) && (a.basisFill !== false) === (b.basisFill !== false);
+  const seenGroup = {}; // each group as it was when it was last on show
+  const recipeOf = ({ basis, customWeights, customCover, basisFill }) => ({ basis, customWeights, customCover, basisFill }), usesIt = (set, group) => set.basis === 'custom' && sameRecipe(set, group);
+  findGroup = () => { const g = groupNames().find((g) => sameRecipe(sets[GROUP + g], S)) || ''; if (g) seenGroup[g] = JSON.stringify(sets[GROUP + g]); return g; };
   // Another tab saved or synced: use its sets here too, or Save here would write this tab's older copies back over them
   addEventListener('storage', (e) => {
     if (e.key === BASE_KEY) base = load(BASE_KEY, null);
-    else if (e.key === SETS_KEY) { sets = load(SETS_KEY, {}); if (!sets[S.activeSet] && !BUILTIN_SETS[S.activeSet]) S.activeSet = ''; if (!followSet()) renderSetSelect(); }
+    else if (e.key === SETS_KEY) { const was = sets; sets = load(SETS_KEY, {}); if (!sets[S.activeSet] && !BUILTIN_SETS[S.activeSet]) S.activeSet = ''; stayInGroup(was); if (!followSet()) renderSetSelect(); refreshGroups(); }
     else return;
     setSync();
   });
@@ -4258,23 +4393,31 @@
     if (sets[n]) applySet(sets[n], false); else if (BUILTIN_SETS[n]) applySet(BUILTIN_SETS[n](), true);
     setView(false); renderSetSelect(); save();
   });
-  function saveAs() {
-    const n = prompt('Name this set (models, efforts, axes & display options):', sets[S.activeSet] ? S.activeSet : '');
+  async function saveAs() {
+    const n = prompt('Name this set (models, efforts, axes & display options):', sets[S.activeSet] ? S.activeSet : ''), ready = afterBox();
     if (!n || !n.trim() || n === '__proto__' || n === 'constructor' || n === 'prototype') return;
-    if (sets[n] && !confirm(`Overwrite "${n}"?`)) return;
-    sets[n] = snapshot(); S.activeSet = n; setView(false); persistSets(); save(); renderSetSelect();
+    if (isGroup(n)) { alert('That name is kept for benchmark groups. Please choose another one.'); afterBox(); return; }
+    saveSays('Saving…', 0); await ready; // the yes is about the version it was asked for: if a newer one came in meanwhile, it asks again
+    for (let seen; sets[n] && JSON.stringify(sets[n]) !== seen;) { seen = JSON.stringify(sets[n]); const yes = confirm(`Overwrite "${n}"?`), again = afterBox(); if (!yes) return saveSays('Save', 0); await again; }
+    sets[n] = snapshot(); S.activeSet = n; setView(false); persistSets(); save(); renderSetSelect(); return true;
   }
   $('setSave').addEventListener('click', saveAs);
-  $('setUpdate').addEventListener('click', () => { 
-    if (!sets[S.activeSet]) return saveAs();
-    if (setMoved() && !confirm(`“${S.activeSet}” was changed on another device after you opened it here.\n\nSave what you see now over that version?`)) return;
+  $('setUpdate').addEventListener('click', async () => {
+    if (!sets[S.activeSet]) { if (!await saveAs() && token && (readKey(UNSENT_KEY) || unsynced())) send(true); return; } // what is waiting goes out, or is asked about, either way
+    noticeEdit(); if (!dirty) return token ? send() : saveSays('Saved here'); // writing the set again would count as a change made here
+    if (setMoved()) {
+      const n = S.activeSet, answer = await askAbout(n, () => choose(`“${n}” was changed on another device after you opened it here.`, 'Keep this one', 'Take the other one'));
+      if (answer === 'theirs' && sets[n]) { applySet(sets[n]); setView(false); save(); renderSetSelect(); }
+      if (answer !== 'mine') return;
+      S.activeSet = n; // it can be deleted in another tab meanwhile
+    }
     sets[S.activeSet] = snapshot(); setView(false); persistSets(); save(); renderSetSelect();
   });
   $('setRevert').addEventListener('click', () => { applySet({ hideOdd: false, hiddenBench: [], ...sets[S.activeSet] }); // sets saved before you could hide any have none hidden
     setView(false, true); save(); renderSetSelect(); });
-  $('setDelete').addEventListener('click', () => {
-    if (!sets[S.activeSet] || !confirm(`Delete set "${S.activeSet}"?`)) return;
-    delete sets[S.activeSet]; S.activeSet = ''; setView(false); persistSets(); save(); renderSetSelect();
+  $('setDelete').addEventListener('click', async () => {
+    const n = S.activeSet; if (!sets[n] || await askAbout(n, () => choose(setMoved() ? `“${n}” was changed on another device after you opened it here. Delete it${token ? ' on all your devices' : ''} anyway?` : `Delete the set “${n}”${token ? ' on all your devices' : ''}? What you see now stays as it is.`, 'Delete', 'Cancel', true, '')) !== 'mine') return;
+    delete sets[n]; if (S.activeSet === n) S.activeSet = ''; setView(false); persistSets(); save(); renderSetSelect();
   });
   // The "more" menu hangs under its button; choosing something closes it first, since some choices ask a question
   $('setMenu').addEventListener('beforetoggle', (e) => {
@@ -4288,9 +4431,23 @@
   $('importFile').addEventListener('change', async (e) => {
     const f = e.target.files[0]; if (!f) return;
     try {
-      const raw = JSON.parse(await f.text()), clean = publicSets(raw);
-      for (const n of Object.keys(clean)) sets[n] = withLocalSubPlans(clean[n], sets[n]);
-      persistSets(); renderSetSelect(); alert(`Imported ${Object.keys(clean).length} set(s).`);
+      const file = publicSets(JSON.parse(await f.text())), names = Object.keys(file); let plan, answer = 'mine';
+      const look = () => {
+        const other = names.filter((n) => sets[n] && !same(cleanOf(sets[n]), file[n])).sort((a, b) => isGroup(a) - isGroup(b));
+        const also = Object.fromEntries(other.filter(isGroup).flatMap((g) => usesGroup(g.slice(GROUP.length)).filter((n) => !names.includes(n)).map((n) => [n, g]))); // the file doesn't have these: they stay with their group
+        return { other, also, seen: JSON.stringify([other, also].map((l) => (Array.isArray(l) ? l : Object.keys(l)).map((n) => [n, sets[n]]))) };
+      };
+      do { // again if anything it would change has changed while the question was open
+        plan = look(); const { other, also } = plan, more = Object.keys(also); if (other.length) answer = await choose(`That file has ${other.length === 1 ? 'a different version' : 'different versions'} of ${listed(other.map(calledIt))}.${more.length ? ` With the file’s, ${listed(more)} change${more.length === 1 ? 's' : ''} too.` : ''}`, 'Keep mine', 'Use the file’s', false, 'Cancel');
+      } while (answer === 'theirs' && look().seen !== plan.seen);
+      const { other, also } = plan, take = names.filter((n) => !sets[n] || (answer === 'theirs' && other.includes(n))), groups = take.filter(isGroup).length, own = take.length - groups;
+      if (answer && take.length) {
+        const was = { ...sets }; for (const n of take) sets[n] = withLocalSubPlans(file[n], sets[n]);
+        if (answer === 'theirs') for (const [n, g] of Object.entries(also)) sets[n] = { ...sets[n], ...recipeOf(file[g]) };
+        stayInGroup(was); persistSets(); if (!followSet()) renderSetSelect(); refreshGroups();
+      }
+      if (answer) alert(take.length ? `Imported ${[own && `${own} set${own === 1 ? '' : 's'}`, groups && `${groups} group${groups === 1 ? '' : 's'}`].filter(Boolean).join(' and ')}.` : other.length ? 'Kept yours. Nothing else was new.' : names.length ? 'Everything in that file is already here.' : 'No sets or groups in that file.');
+      afterBox();
     }
     catch (err) { alert('Could not read that file: ' + err.message); }
     e.target.value = '';
@@ -4445,7 +4602,7 @@
   const menu = $('menu'), mtip = $('mtip');
   let menuKind = null, menuAnchor = null, menuPeek = false;
   // The Y menu does two jobs: tick benchmarks for Your average ("avg"), or chart one benchmark by itself ("one").
-  let menuTab = 'one', menuFirst = [], pickNote = '', menuSteps = 0; // changes made since the menu opened
+  let menuTab = 'one', menuFirst = [], pickNote = '', menuSteps = 0, takeBack = null; // changes made since the menu opened; what Undo does right after replacing a group
   const ticking = () => menuKind === 'y' && menuTab === 'avg';
   const descOf = (k) => METRICS[k]?.desc || '';
   // best variant of each model family, best first
@@ -4497,15 +4654,15 @@
   const isTicked = (k) => inAverage(k) || waitingPicks().includes(k);
   // Every change to the average goes through here: it puts the average on the chart, and says when dots drop out or when
   // changing a ready-made choice takes the place of picks you made before (Undo brings them back).
-  function changeAverage(edit, what = '') {
-    const had = new Set(myDots().filter(isDrawn).map((m) => m.id)), kept = S.basis !== 'custom' && usable(Object.entries(knownMixWeights(S.customWeights)), (w) => w).length;
+  function changeAverage(edit, what = '', chosen = false) {
+    const had = new Set(myDots().filter(isDrawn).map((m) => m.id)), kept = !groupsHold(S.customWeights) && usable(Object.entries(knownMixWeights(S.customWeights)), (w) => w).length, picking = S.basis === 'custom';
     rememberMix();
     const was = JSON.stringify(S.customWeights);
     edit();
     if (![S.x, S.y].some((k) => MY_SCORED.has(k))) { undos.at(-1).axes = { y: S.y, yScale: S.yScale }; S.y = 'myIndex'; S.yScale = 'linear'; }
     applyBasis(); matchCost();
     const gone = myDots().filter((m) => had.has(m.id) && !isDrawn(m)), lost = gone.length, unscored = gone.filter((m) => m.myIndex == null).length;
-    pickNote = !BASIS_KEYS.length ? 'Tick a benchmark to start.' : lost ? `${what || 'This'} hides ${lost} dot${lost === 1 ? '' : 's'}: no ${unscored === lost ? 'score' : unscored ? 'score or cost' : 'cost'} yet.` : kept && S.basis === 'custom' && JSON.stringify(S.customWeights) !== was ? `Now your picks, in place of your earlier ${kept}.` : '';
+    pickNote = !BASIS_KEYS.length ? 'Tick a benchmark to start.' : lost ? `${what || 'This'} hides ${lost} dot${lost === 1 ? '' : 's'}: no ${unscored === lost ? 'score' : unscored ? 'score or cost' : 'cost'} yet.` : kept && S.basis === 'custom' && JSON.stringify(S.customWeights) !== was && (!picking || chosen) ? chosen ? `${what}, in place of your ${kept} picks.` : `Now your picks, in place of your earlier ${kept}.` : '';
     commitMix();
   }
   function tick(keys, want) {
@@ -4519,15 +4676,19 @@
       S.basis = 'custom'; S.customWeights = tidyWeights(w);
     }, want && keys.length === 1 ? METRICS[keys[0]].label : '');
   }
+  const groupKeys = (g) => usable(Object.entries(knownMixWeights(sets[GROUP + g].customWeights)), (w, had) => w + had);
   function startFrom(v) {
-    changeAverage(() => { if (v === 'none') { S.basis = 'custom'; S.customWeights = {}; } else S.basis = v; }, BASES[v] || '');
+    if (v === 'delete') { deleteGroup(groupName); return; }
+    const g = isGroup(v) && sets[v];
+    changeAverage(() => { if (g) useGroup(g); else if (v === 'none') { S.basis = 'custom'; S.customWeights = {}; } else S.basis = v; }, g ? v.slice(GROUP.length) : BASES[v] || '', !!g);
+    if (!groupName) lastGroup = ''; // a fresh start: what you tick from here isn't that group
     pickedFirst(); renderMenu(); $('menuList').scrollTop = 0;
   }
   // How many of your dots a ready-made choice has enough scores for, so the list can say it before you choose
-  const wouldDraw = (basis, keys, dots) => dots.filter((m) => {
+  const wouldDraw = (basis, keys, dots, cover = COVER, fill = FILL) => dots.filter((m) => {
     if (basis === 'aa') return m.intelligence != null;
-    let has = 0, all = 0; for (const [k, w] of keys) { all += w; if (m[k] != null || (FILL && fillGap(m, k) != null)) has += w; }
-    return all > 0 && has / all >= COVER;
+    let has = 0, all = 0; for (const [k, w] of keys) { all += w; if (m[k] != null || (basis !== 'custom' && fill && fillGap(m, k) != null)) has += w; }
+    return all > 0 && has / all >= cover - 1e-9;
   }).length;
   function averageStatus() {
     const dots = myDots(), added = lastPoints.filter((p) => p.auto && !S.selected.has(p.m.id)).length, all = dots.length + added, drawn = dots.filter(isDrawn).length + added;
@@ -4535,7 +4696,7 @@
     return !all ? 'Select models to see their average.' : drawn < all ? `${drawn} of ${all} dots drawn` : all === 1 ? '1 dot drawn' : `All ${all} dots drawn`;
   }
   // The line under the list: what the last tick did, or how many dots are drawn
-  const sayAverage = () => { $('avgStatus').innerHTML = (pickNote ? `<span class="warn">${esc(pickNote)}</span>` : esc(averageStatus())) + (menuSteps > 0 && undos.length ? ' <button type="button" class="linkish" data-undo>Undo</button>' : ''); };
+  const sayAverage = () => { $('avgStatus').innerHTML = (pickNote ? `<span class="warn">${esc(pickNote)}</span>` : esc(averageStatus())) + (takeBack || (menuSteps > 0 && undos.length) ? ' <button type="button" class="linkish" data-undo>Undo</button>' : ''); };
   // -> { groups, hidden (benchmarks left out of the list, or inactive while Active only is on) }
   function menuGroups(q, cur) {
     // a topic section's name or search words ("excel") find everything in it
@@ -4633,10 +4794,15 @@
     $('menuTabs').hidden = menuKind !== 'y';
     $('menuTabs').querySelectorAll('button').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.v === menuTab)); if (b.dataset.v === 'avg') b.textContent = `Average of my picks${n && S.basis === 'custom' ? ` · ${n}` : ''}`; });
     $('menuSortSeg').hidden = on;
-    $('avgStart').hidden = !on; $('menuFoot').hidden = !on;
+    $('avgStart').hidden = !on || !$('groupForm').hidden; $('menuFoot').hidden = !on; if (!$('groupForm').hidden) nameTyped(); // the groups can change while you type
     if (on) {
-      const own = usable(Object.entries(knownMixWeights(S.customWeights)), (w) => w).length, opts = [...(own || S.basis === 'custom' ? [['custom', `My picks (${S.basis === 'custom' ? n : own})`]] : []), ...['aa', 'A', 'B', 'C'].map((b) => { const keys = keysFor(b), some = wouldDraw(b, keys, dots); return [b, `${BASES[b]} (${keys.length})${some < dots.length ? `, draws ${some} of ${dots.length}` : ''}`]; }), ['none', 'Nothing ticked']];
-      $('avgFrom').innerHTML = opts.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); $('avgFrom').value = S.basis === 'custom' && !n && !waitingPicks().length ? 'none' : S.basis;
+      const own = usable(Object.entries(knownMixWeights(S.customWeights)), (w) => w).length, picking = S.basis === 'custom', groups = groupNames();
+      const draws = (keys, basis = 'custom', cover = COVER, fill = FILL) => { const some = wouldDraw(basis, keys, dots, cover, fill); return `(${keys.length})${some < dots.length ? `, draws ${some} of ${dots.length}` : ''}`; };
+      const mine = picking && !groupName && n ? [['custom', `My picks (${n})`]] : !picking && own ? [['custom', `My picks (${own})`]] : [];
+      const on1 = groupName ? GROUP + groupName : S.basis, opt = ([v, t]) => `<option value="${esc(v)}">${esc(v === on1 ? t.replace(/, draws .*/, '') : t)}</option>`, part = (label, opts) => opts.length ? `<optgroup label="${label}">${opts.map(opt).join('')}</optgroup>` : '';
+      $('avgFrom').innerHTML = mine.map(opt).join('') + part('My groups', groups.map((g) => [GROUP + g, `${g} ${draws(groupKeys(g), 'custom', mixCover(sets[GROUP + g].customCover ?? COVER), sets[GROUP + g].basisFill !== false)}`])) + part('Ready-made', ['aa', 'A', 'B', 'C'].map((b) => [b, `${BASES[b]} ${draws(keysFor(b), b)}`])) + opt(['none', 'Nothing ticked']) + (groupName ? `<hr>${opt(['delete', `Delete “${groupName}”…`])}` : '');
+      $('avgFrom').value = groupName ? GROUP + groupName : picking && !n && !waitingPicks().length ? 'none' : S.basis;
+      $('groupNew').hidden = !picking || !n || !!groupName;
       const mode = weightMode();
       sayAverage();
       $('avgWeights').textContent = n < 2 ? '' : mode === 'equal' ? 'Each counts equally' : mode === 'aa' ? "AA's weights" : 'Your own weights';
@@ -4667,14 +4833,59 @@
   // "Show them" lists every benchmark until the menu closes; it changes no setting.
   function togglePeek() { menuPeek = !menuPeek; renderMenu(); }
   $('avgFrom').addEventListener('change', (e) => startFrom(e.target.value));
-  $('avgStatus').addEventListener('click', (e) => { if (e.target.closest('[data-undo]')) { pickNote = ''; undoMix(); pickedFirst(); renderMenu(); $('menuList').scrollTop = 0; ($('avgStatus').querySelector('[data-undo]') || $('avgDone')).focus(); } }); // the button that was pressed is gone
+  // Naming happens in the menu, over the ticks it is about. A name you already use replaces that group, and says what else changes with it.
+  const cleanName = () => $('groupName').value.replace(/\s+/g, ' ').trim();
+  const usesGroup = (g) => Object.keys(sets).filter((n) => !isGroup(n) && usesIt(sets[n], sets[GROUP + g])).sort();
+  function naming(on) {
+    $('groupForm').hidden = !on; $('avgStart').hidden = on || menuTab !== 'avg'; menu.classList.toggle('naming', on);
+    for (const e of [$('menuSearch'), menu.querySelector('.hide-set'), $('menuList'), $('menuFoot')]) e.inert = on;
+    if (on) { $('groupName').value = sets[GROUP + lastGroup] ? lastGroup : ''; nameTyped(); $('groupName').focus(); $('groupName').select(); }
+  }
+  function nameTyped() {
+    const g = groupNames().find((x) => x.toLowerCase() === cleanName().toLowerCase()), also = g ? usesGroup(g) : [];
+    $('groupSave').textContent = g ? 'Replace' : 'Save'; $('groupSave').disabled = !cleanName();
+    $('groupBecomes').hidden = !g; $('groupBecomes').innerHTML = g ? `“${esc(g)}” has ${g === lastGroup && seenGroup[g] && seenGroup[g] !== JSON.stringify(sets[GROUP + g]) ? 'changed since you chose it. It has ' : ''}${groupKeys(g).length} benchmark${groupKeys(g).length === 1 ? '' : 's'} now. It becomes these ${BASIS_KEYS.length}.${also.length ? ` <b>${esc(listed(also))} change${also.length === 1 ? 's' : ''} with it.</b>` : ''}` : '';
+  }
+  $('groupNew').addEventListener('click', () => naming(true));
+  $('groupName').addEventListener('input', nameTyped);
+  $('groupCancel').addEventListener('click', () => { naming(false); $('groupNew').focus(); });
+  $('groupForm').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); naming(false); $('groupNew').focus(); } });
+  $('groupForm').addEventListener('submit', (e) => {
+    e.preventDefault(); const typed = cleanName(); if (!typed) return;
+    const g = groupNames().find((x) => x.toLowerCase() === typed.toLowerCase()), name = g || typed, also = g ? usesGroup(g) : [], before = Object.fromEntries((g ? [GROUP + g, ...also] : []).map((n) => [n, sets[n]]));
+    const moved = setMoved(), had = Object.keys(sets).filter((n) => !isGroup(n) && usesIt(sets[n], groupNow())); sets[GROUP + name] = groupNow(); // had: sets that hold these picks already, by themselves
+    for (const n of also) sets[n] = { ...sets[n], ...groupNow() };
+    if (also.includes(S.activeSet)) setFollows(moved);
+    persistSets(); naming(false); refreshGroups(); menuSteps = 0; takeBack = g ? { group: GROUP + g, had, before, after: Object.fromEntries(Object.keys(before).map((n) => [n, sets[n]])) } : null; pickNote = g ? replaced() : `Saved as ${name}.`; renderMenu(); $('avgFrom').focus();
+  });
+  const replaced = () => { const also = Object.keys(takeBack.after).filter((n) => !isGroup(n)).sort(); return `${takeBack.group.slice(GROUP.length)} saved.${also.length ? ` ${listed(also)} changed with it.` : ''}`; };
+  // Sets that came in from another device right after, and moved with the group: the line says so, and Undo covers them
+  function alsoChanged(moved, now) {
+    for (const [n, [g, set]] of Object.entries(moved)) if (takeBack?.group === g) { takeBack.before[n] = set; takeBack.after[n] = now[n]; pickNote = replaced(); }
+  }
+  // Undo for Replace: the group and the sets that changed with it are as they were, here and on the other devices. The ticks stay.
+  // Not once one of them has changed again, here or elsewhere: that version would be lost
+  const undoFits = () => Object.entries(takeBack.after).every(([n, set]) => same(sets[n], set));
+  function putBack({ group, had, before }) {
+    const moved = setMoved(), since = usesGroup(group.slice(GROUP.length)).filter((n) => !before[n] && !had.includes(n)); // began to use it after the press
+    for (const n of since) before[n] = { ...sets[n], ...recipeOf(before[group]) };
+    Object.assign(sets, before); if (before[S.activeSet]) { if (!moved) S.setSeen = JSON.stringify(sets[S.activeSet]); setView(true); keepState(); renderSetSelect(); }
+    for (const n of Object.keys(before)) if (isGroup(n)) seenGroup[n.slice(GROUP.length)] = JSON.stringify(sets[n]);
+    persistSets(); refreshGroups(); pickNote = 'Put back.'; renderMenu(); $('avgFrom').focus();
+  }
+  async function deleteGroup(g) {
+    renderMenu(); // the list goes back to what is on show
+    if (await askAbout(GROUP + g, () => choose(`Delete the group “${g}”? Its benchmarks stay ticked here, and sets that use them keep them.`, 'Delete', 'Cancel', true, '')) !== 'mine') return;
+    delete sets[GROUP + g]; persistSets(); refreshGroups(); pickNote = `${g} deleted.`; menuSteps = 0; takeBack = null; renderMenu(); $('avgFrom').focus();
+  }
+  $('avgStatus').addEventListener('click', (e) => { if (e.target.closest('[data-undo]')) { if (takeBack) { const back = takeBack, fits = undoFits(); takeBack = null; if (fits) return putBack(back); pickNote = ''; renderMenu(); return $('avgDone').focus(); } pickNote = ''; undoMix(); pickedFirst(); renderMenu(); $('menuList').scrollTop = 0; ($('avgStatus').querySelector('[data-undo]') || $('avgDone')).focus(); } }); // the button that was pressed is gone
   $('avgWeights').addEventListener('click', () => openBenchmarks('in'));
   $('avgDone').addEventListener('click', () => { const a = menuAnchor; closeMenu(); a?.focus(); });
   // The two tabs are the switch: the pressed one is what Y shows. Going to "One benchmark" leaves Y alone until you choose one.
   const pickedFirst = () => { menuFirst = [...BASIS_KEYS.map(([k]) => k), ...waitingPicks()]; };
   function showTab(tab) {
     if (tab === menuTab && (tab === 'one' || S.y === 'myIndex')) return;
-    menuTab = tab; pickNote = ''; pickedFirst();
+    menuTab = tab; pickNote = ''; pickedFirst(); if (!$('groupForm').hidden) naming(false);
     if (tab === 'avg' && S.y !== 'myIndex') { S.y = 'myIndex'; S.yScale = 'linear'; subLegacyNotice = null; markDirty(); syncControls(); save(); renderList(); render(); }
     renderMenu(); $('menuList').scrollTop = 0; placeMenu();
     if (!matchMedia('(hover: none)').matches) $('menuSearch').focus();
@@ -4693,7 +4904,7 @@
     if (same) return;
     menuKind = kind; menuAnchor = anchor; anchor.setAttribute('aria-expanded', 'true');
     $('leadBySeg').hidden = kind !== 'leaders';
-    $('menuSearch').value = ''; pickNote = ''; menuSteps = 0;
+    $('menuSearch').value = ''; pickNote = ''; menuSteps = 0; takeBack = null;
     menuTab = S.y === 'myIndex' ? 'avg' : 'one'; pickedFirst();
     menu.hidden = false; renderMenu(); placeMenu();
     const sel = menu.querySelector('.mi[aria-selected="true"]'), list = $('menuList');
@@ -4703,6 +4914,7 @@
   }
   function closeMenu() {
     if (!menuKind) return;
+    if (!$('groupForm').hidden) naming(false);
     menu.hidden = true; mtip.style.display = 'none'; menuAnchor.setAttribute('aria-expanded', 'false'); menuKind = null;
     menuPeek = false;
   }
@@ -4781,7 +4993,7 @@
     } else if (e.key === 'Enter') { e.preventDefault(); const it = items[i] || ($('menuSearch').value.trim() ? items[0] : null); if (it) useRow(it.dataset.k); }
     else if (e.key === 'Escape') { const a = menuAnchor; closeMenu(); a?.focus(); }
   });
-  for (const how of ['pointerdown', 'focusin']) document.addEventListener(how, (e) => { if (menuKind && !menu.contains(e.target) && !e.target.closest?.('.picker, [data-pick]')) closeMenu(); });
+  for (const how of ['pointerdown', 'focusin']) document.addEventListener(how, (e) => { if (menuKind && !menu.contains(e.target) && !e.target.closest?.('.picker, [data-pick], .ask')) closeMenu(); });
   addEventListener('resize', () => { if (menuKind) placeMenu(); });
   document.querySelector('main').addEventListener('scroll', () => { if (menuKind) placeMenu(); }, { passive: true });
   addEventListener('scroll', () => { if (menuKind) placeMenu(); }, { passive: true });
@@ -7698,9 +7910,9 @@
 
   let undos = [], mixFrame = 0, mixDrag = null; // earlier averages, newest last
   function rememberMix() {
-    menuSteps++;
+    menuSteps++; takeBack = null;
     undos.push({
-      basis: S.basis, customWeights: { ...S.customWeights }, basisFill: S.basisFill, customCover: S.customCover,
+      from: lastGroup, basis: S.basis, customWeights: { ...S.customWeights }, basisFill: S.basisFill, customCover: S.customCover,
     }); if (undos.length > 30) undos.shift();
     $('mixUndo').disabled = false;
   }
@@ -7753,7 +7965,7 @@
   $('mixUndo').addEventListener('click', undoMix);
   function undoMix() {
     if (!undos.length) return;
-    const { axes, ...average } = undos.pop(); menuSteps--;
+    const { axes, from, ...average } = undos.pop(); menuSteps--; lastGroup = from;
     Object.assign(S, average, S.y === 'myIndex' ? axes : null); mixDrag = null; // Y goes back only if the average is still on it
     commitMix();
   }
@@ -9924,7 +10136,7 @@
     return copies.filter(Boolean).sort((a, b) => b.scrapedAt.localeCompare(a.scrapedAt))[0] || null;
   }
   $('updateData').addEventListener('click', () => updateData());
-  $('syncBtn').addEventListener('click', syncButton);
+  $('syncNow').addEventListener('click', syncNow);
   $('tokenShare').addEventListener('click', shareToken);
 
   // ---------- boot ----------
@@ -10067,7 +10279,14 @@
   if (!dirty) shown = viewNow(); // from here on, a difference is your own
   maybeLoadUsageForAxis();
   checkNews(qp.has('celebrate')); // ?celebrate previews the celebration (the latest feed entries and benchmark updates)
-  sync(false);
+  catchUp();
+  // A tab left open: back after a minute or more, it catches up with the other devices
+  let leftAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) leftAt = Date.now();
+    else if (token && leftAt && Date.now() - leftAt > 60e3) catchUp();
+  });
+  addEventListener('online', () => { if (token && readKey(UNSENT_KEY)) catchUp(); }); // back online: what couldn't be sent goes out
   // The deploy refreshes the site's copy every 30 minutes in theory, but GitHub often starts it hours late: a copy more
   // than 2 hours old fetches the latest numbers on its own (same as pressing Update data). ?noAutoUpdate skips it.
   if ((!DATA.models.length || Date.now() - new Date(DATA.scrapedAt) > 2 * 3600e3) && !qp.has('noAutoUpdate')) updateData(true);

@@ -122,8 +122,9 @@ Interactive charts built from the [Artificial Analysis](https://artificialanalys
   `/` jumps to the model search (Esc leaves it).
 - **Spotlight** (Pinned): the models you've pinned (click a dot) stay at full strength and every other model, line and
   label dims. Saved with sets.
-- **Always in view**: the axis pickers, and in the header your **saved set** with **Save** (over the chosen set) and **Sync**. A dot on either
-  button says it has something to do. The **…** button holds Save as, Delete, Export, Import and Send to phone.
+- **Always in view**: the axis pickers, and in the header your **saved set** with **Save**, which writes over the chosen set and sends it
+  to your other devices. A dot on it says that something isn't saved, or hasn't reached the other devices. The **…** button holds
+  Save as, Delete, Sync now, Export, Import and Send to phone.
 - **Options** (in the header) shows or hides everything else: the price and cost row, and the sections below. They start hidden; a
   computer remembers your choice (`?opts=1` shows them).
 - **Grid** (normal / faint / off), **Axis text** (normal / faint) and **Glow** (a soft halo around dots and lines in each model's color).
@@ -176,6 +177,13 @@ Interactive charts built from the [Artificial Analysis](https://artificialanalys
   solid where that benchmark has a score ("all 9" when it has every one). A tick that leaves a model without enough scores says how
   many dots it hides. **Undo** goes back one change at a time. **Start from** loads a ready-made choice: AA's own index or a grade (A only, B or better, C or
   better). Those follow the data by themselves until you change a tick, which makes the list yours.
+- **Benchmark groups**: **Save as group**, beside *Start from* while your ticks have no name yet, names them. Your groups come first in
+  *Start from* and work in every saved set. A group holds the whole recipe: which benchmarks, how much each counts, and what happens when
+  a score is missing, so it gives the same numbers and dots everywhere. While the view is exactly that, the chart says "Office average";
+  change a tick, a weight or that rule and it's "Average of 8 picks" again. Saving under a name you already use replaces the group **and
+  changes every saved set that uses it**; the menu names those sets before you press, and **Undo** right after puts all of it back
+  (not once one of them has changed again, here or on another device). *Delete* is last in the list; your ticks and your sets keep their benchmarks. Groups are kept, synced and exported with the saved sets,
+  as "Benchmarks: name".
 - **Cost follows Y**: X shows what one task of the charted benchmark costs, or the average cost over your picks. The X button says
   "matches Y". Artificial Analysis publishes a cost for each evaluation in its index, and some outside benchmarks publish their own; for
   the rest X shows Artificial Analysis' overall cost per task and says so. Picking anything else for X keeps it there; **Cost of what's
@@ -311,20 +319,30 @@ daily average, your plan budget, the previous period, the top or median model, o
 
 ## Syncing between devices
 
-Saved sets (not the current view or theme) sync through a private (secret) GitHub gist:
+Saved sets and benchmark groups (not the current view or theme) sync through a private (secret) GitHub gist:
 https://gist.github.com/cornishandy/a339af8bc76faf44020b123eed68f4f1 (its ID is `SYNC_GIST` in `index.html`).
-GitHub Pages can't store anything, so the gist is the shared copy every device reads from and saves to.
+GitHub Pages can't store anything, so the gist is the shared copy every device reads from and saves to. Anyone with its link can read
+the names of your sets and groups.
 
-- The page reads the gist once when it opens. After that nothing happens until you press **Sync**, which downloads
-  the other devices' changes and uploads this device's. A dot on the button says when this device has unsynced changes; the note is in
-  the **…** menu, which opens by itself if saving fails.
-- Merging is per set: a set you changed on this device since its last sync keeps your version; everything else
-  (including sets deleted elsewhere) follows the gist. If a set changed in both places, or was deleted in one and changed in the other, Sync asks which one to
-  keep, however often the page was reloaded in between (`tests/sync-orders.cjs` tries every order). Tabs open in one browser share their saved sets at once. Models and
-  benchmarks a device's numbers don't know yet stay in the view and in the sets you save there, and show once they do.
+- **Save** also syncs: it sends this device's changes and brings in the other devices'. So does naming, replacing or deleting a group,
+  deleting a set, and an import. The page also reads the gist when it opens and when you come back to its tab after a minute or more;
+  then nothing is asked, and changes of your own stay. **Sync now** in the **…** menu does it on demand.
+- The button says how it went: "Saved"; "Updated" when another device's version came in; "Saved here, not synced" with a red dot when
+  it couldn't be sent, which happens by itself once the connection is back or the page opens again; "Saved here" on a device that may not save to GitHub.
+- Merging is per set and per group: one you changed on this device since its last sync keeps your version; everything else (including
+  what was deleted elsewhere) follows the gist. If one changed in both places, or was deleted in one and changed in the other, Save asks
+  which to keep, however often the page was reloaded in between. A group and the sets that changed with it are one question. A set
+  that began to use a group on one device while the group was replaced on another gets the new version too. **Not now** (or Esc) decides
+  nothing: both stay as they are and the dot stays. After an answer, or when the device slept in between, the page looks
+  at the gist again before it writes, so what another device saved meanwhile stays. An imported file asks before it replaces a set or
+  group that is different here. Tabs open in one browser share their saved sets at once. Models and benchmarks a device's numbers don't
+  know yet stay in the view and in the sets you save there, and show once they do.
 - When the set on show changed on another device, its new version appears here too. If your view has changes of its own they stay, marked
   "(edited)", and **Save** asks before writing over the other version; **Go back to saved** in the **…** menu shows it instead.
-- Saving needs a GitHub token with only the `gist` permission (https://github.com/settings/tokens/new?scopes=gist),
-  entered once per device; pressing Sync with unsynced changes asks for one. Reading needs no token.
+  A view with a group's picks takes the group's new ones all the same, and if that is all that changed, Save asks nothing.
+- No saved change may be lost without a question. `tests/sync-orders.cjs` and `tests/group-orders.cjs` try every order of steps on two
+  devices; `tests/two-devices.cjs` uses the page itself on two at random.
+- Saving to GitHub needs a token with only the `gist` permission (https://github.com/settings/tokens/new?scopes=gist), entered once per
+  device with **Turn on syncing…** in the **…** menu. Reading needs none; it is used for that only once GitHub's 60 free reads an hour are up.
 - **Send to phone** (shown once a device has a token) shares a link carrying that token, e.g. by AirDrop or a message
   to yourself; opening it on the other device lets it save too. The token sits after `#`, so it never reaches a server.

@@ -104,7 +104,7 @@ async function check(browserType) {
       for (const v of values) assert.match(v,valueLabels==='both'?/^≈\$[^·]+ · ≈\$/:/^≈\$/);
     }
     await page.locator('#sidebar').evaluate(el=>el.scrollTop=el.scrollHeight);
-    const box=await page.locator('#syncBtn').boundingBox();
+    const box=await page.locator('#setUpdate').boundingBox();
     assert.ok(box.y>0 && box.y<245);
     const {browserPayload}=await import('../usage/test-fixture.mjs');
     const data=browserPayload();

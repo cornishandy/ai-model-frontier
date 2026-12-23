@@ -1122,8 +1122,8 @@ async function runAt03(chromium, baseUrl) {
       }));
     });
     await pSync.goto(`${baseUrl}/index.html?noAutoUpdate=1&opts=1`, { waitUntil: 'networkidle' });
-    await pSync.click('#syncBtn');
-    await pSync.waitForFunction(() => document.getElementById('syncStatus').textContent.includes('Saved sets match GitHub'));
+    await pSync.click('#setMore'); await pSync.click('#syncNow');
+    await pSync.waitForFunction(() => document.getElementById('syncStatus').textContent.includes('The same on all your devices'));
     assert.equal(patches.length, 1, 'Expected one Gist PATCH');
     const uploadedSets = JSON.parse(patches[0].files['aa-charts-sync.json'].content).sets;
     assert.ok(uploadedSets[longSetName], '121-char remote set was dropped during sync');
@@ -1184,10 +1184,10 @@ async function runAt03(chromium, baseUrl) {
     assert.deepEqual(exportedObj['Private Local Set'].efforts, ['xhigh'], 'Failed plan-math.js fallback must strip unknown efforts');
     assert.ok(exportedObj[name1001], '1001-char set name must survive export');
     // Sync attempt 1 (503) + retry attempt 2 (200)
-    await pFail.click('#syncBtn');
+    await pFail.click('#setMore'); await pFail.click('#syncNow');
     await pFail.waitForFunction(() => document.getElementById('syncStatus').textContent.includes('HTTP 503'));
-    await pFail.click('#syncBtn');
-    await pFail.waitForFunction(() => document.getElementById('syncStatus').textContent.includes('Saved sets match GitHub'));
+    await pFail.click('#setMore'); await pFail.click('#syncNow');
+    await pFail.waitForFunction(() => document.getElementById('syncStatus').textContent.includes('The same on all your devices'));
     assert.equal(failPatches.length, 2, 'Expected 503 attempt + retry attempt');
     for (const body of failPatches) {
       assert.equal(body.includes('subPlans'), false, 'Failed plan-math.js Gist PATCH leaked subPlans');
@@ -1205,6 +1205,7 @@ async function runAt03(chromium, baseUrl) {
     }));
     pFail.once('dialog', d => d.accept());
     await pFail.setInputFiles('#importFile', importTmp);
+    await pFail.click('#askTheirs'); // the file has a different version, so it asks
     await pFail.waitForTimeout(100);
     fs.rmSync(importTmp, { force: true });
     const afterImport = await pFail.evaluate(() => JSON.parse(localStorage.getItem('aa-charts:sets')));
