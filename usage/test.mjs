@@ -1004,14 +1004,13 @@ test('T3 v17 cache, codex_lean, zstd logs, token_usage_record, empty Grok turns,
   const v18BadCalls=structuredClone(v18);v18BadCalls.files[gfCopy].r[0][14]=99;put(v18File,v18BadCalls);
   await assert.rejects(collect({...options,home:h}),/call-count column no longer matches/);
   fs.unlinkSync(v18File);
-  // Future compatible versions (v19, v25+ with optional trailing metadata columns) work automatically while still verifying against raw logs.
+  // Future compatible versions (v19, v25) with a known structure work automatically while still verifying against raw logs.
   const v19File=path.join(h,'.t3/userdata/usage-scan-cache-v19.json');put(v19File,{...v18,version:19});
   const v19Res=await collect({...options,home:h});
   assert.equal(validatePayload(v19Res.payload,{home:h}),true);
   fs.unlinkSync(v19File);
   const v25File=path.join(h,'.t3/userdata/usage-scan-cache-v25.json');
   const v25={...structuredClone(v18),version:25};
-  v25.files[gfCopy].r[0]=[...v25.files[gfCopy].r[0],'future-meta'];
   const archLean=path.join(h,'.codex-t3-lean/archived_sessions/arch.jsonl');
   put(archLean,JSON.stringify({type:'session_meta',payload:{id:'arch-s1',cwd:'/work/ai-model-frontier'}})+'\n'+JSON.stringify({type:'turn_context',payload:{model:'gpt-6.2-sol'}})+'\n'+JSON.stringify({timestamp:new Date(ts+60000).toISOString(),payload:{type:'token_count',info:{last_token_usage:{input_tokens:50,cached_input_tokens:10,cache_write_input_tokens:0,output_tokens:5,reasoning_output_tokens:1}}}})+'\n');
   v25.files[archLean]={p:'codex',r:[[ts+60000,v25.models.indexOf('gpt-6.2-sol'),0,40,10,0,5,1,null,null,0]]};
@@ -1019,6 +1018,13 @@ test('T3 v17 cache, codex_lean, zstd logs, token_usage_record, empty Grok turns,
   const v25Res=await collect({...options,home:h});
   assert.equal(validatePayload(v25Res.payload,{home:h}),true);
   fs.unlinkSync(archLean);
+  // New structure stops the run: an extra column, another per-file row list, or another top-level table.
+  const v25Column=structuredClone(v25);v25Column.files[gfCopy].r[0].push('future-meta');put(v25File,v25Column);
+  await assert.rejects(collect({...options,home:h}),/row layout changed/);
+  const v25Rows=structuredClone(v25);v25Rows.files[gfCopy].x=[];put(v25File,v25Rows);
+  await assert.rejects(collect({...options,home:h}),/unknown per-file rows/);
+  put(v25File,{...v25,moreFiles:{}});
+  await assert.rejects(collect({...options,home:h}),/unknown top-level data/);
   // Unsupported legacy gap version (e.g. v6) and malformed v25 rows still fail closed.
   const v25Bad=structuredClone(v25);v25Bad.files[gfCopy].r[0][14]=99;put(v25File,v25Bad);
   await assert.rejects(collect({...options,home:h}),/call-count column no longer matches/);
@@ -1031,6 +1037,42 @@ test('T3 v17 cache, codex_lean, zstd logs, token_usage_record, empty Grok turns,
   // An instance whose only cached file is pruned (zero live verification) still fails closed.
   fs.unlinkSync(leanFile);
   await assert.rejects(collect({...options,home:h}),/cannot verify a model against raw logs/);
+});
+
+test('T3 v22 cache: Claude thinking tokens are checked against raw logs and never change totals or costs',async()=>{
+  const h=cloneHome(),dirT3=path.join(h,'.t3/userdata');
+  fs.unlinkSync(path.join(dirT3,'usage-scan-cache-v5.json'));
+  const v22File=path.join(dirT3,'usage-scan-cache-v22.json'),claudeFile=cf.replace(home,h);
+  // Same calls as the v5 fixture, plus one whose raw log has no output_tokens_details.
+  const older={...structuredClone(claude),timestamp:new Date(ts+1000).toISOString(),requestId:'req2'};older.message.id='msg2';
+  const writeRaw=details=>{const withThinking=structuredClone(claude);withThinking.message.usage.output_tokens_details=details;put(claudeFile,[withThinking,withThinking,older].map(x=>JSON.stringify(x)).join('\n')+'\n');};
+  const base=JSON.parse(fs.readFileSync(cacheFile,'utf8').replaceAll(home,h));
+  const build=(first,second)=>{
+    const c={...structuredClone(base),version:22};
+    // Row lengths seen in real v22 files: Claude 12 or 14, Codex 12 or 13, Grok 12 or 15.
+    for(const [f,e] of Object.entries(c.files)) e.r=e.r.map(row=>e.p==='claude'?[...row,null,null,row[5]]:e.p==='codex'?[...row,null,'turn-meta']:[...row,null,null,0,5]);
+    const claudeRow=c.files[claudeFile].r[0];
+    c.files[claudeFile].r=[[...claudeRow.slice(0,7),first,...claudeRow.slice(8)],[...claudeRow.slice(0,7),first,...claudeRow.slice(8)],[ts+1000,0,0,2,90,10,8,second,'msg2:req2',null,0,null]];
+    return c;
+  };
+  const read=async()=>{const {payload}=await collect({...options,home:h});assert.equal(validatePayload(payload,{home:h}),true);const i=payload.instances.findIndex(x=>x.id==='claudeAgent');return {payload,rows:payload.days.flatMap(d=>d.r).filter(row=>row[1]===i)};};
+  writeRaw({thinking_tokens:0});put(v22File,build(0,0));
+  const plain=await read();
+  writeRaw({thinking_tokens:6});put(v22File,build(6,0));
+  const thinking=await read();
+  assert.equal(plain.rows.length,1);assert.equal(thinking.rows.length,1);
+  // [requests, input, cache read, cache write, output, thinking]: only the thinking column moves.
+  assert.deepEqual(plain.rows[0].slice(3,9),[2,4,180,20,16,0]);
+  assert.deepEqual(thinking.rows[0].slice(3,9),[2,4,180,20,16,6]);
+  assert(thinking.rows[0][9]>0);assert.equal(thinking.rows[0][9],plain.rows[0][9]);
+  assert.deepEqual(thinking.payload.hours,plain.payload.hours);
+  // A cached Claude or Codex cost has no raw-log counterpart: it must not replace the list price or split duplicates.
+  const priced=build(6,0);for(const e of Object.values(priced.files)) if(e.p!=='grok') e.r.forEach((row,n)=>{row[9]=999+n;});
+  put(v22File,priced);const ignored=await read();
+  assert.deepEqual(ignored.payload.days,thinking.payload.days);assert.deepEqual(ignored.payload.hours,thinking.payload.hours);
+  // A thinking count that disagrees with the raw log, or exceeds output, fails closed.
+  for(const wrong of [0,5]){put(v22File,build(wrong,0));await assert.rejects(collect({...options,home:h}),/claude cache: sampled rows do not match raw logs/);}
+  put(v22File,build(9,0));await assert.rejects(collect({...options,home:h}),/reasoning must be a subset of output/);
 });
 
 test('per-effort personal turnCosts aggregate Claude, Codex, Antigravity and Grok turns and enforce allowlist', async () => {

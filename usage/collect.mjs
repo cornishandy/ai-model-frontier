@@ -77,7 +77,7 @@ async function *lines(file, label) {
 }
 
 function cacheTokens(provider, u) {
-  if (provider === 'claude') return tokens([u.input_tokens, u.cache_read_input_tokens ?? 0, u.cache_creation_input_tokens ?? 0, u.output_tokens, 0], 'Claude log');
+  if (provider === 'claude') return tokens([u.input_tokens, u.cache_read_input_tokens ?? 0, u.cache_creation_input_tokens ?? 0, u.output_tokens, u.output_tokens_details?.thinking_tokens ?? 0], 'Claude log');
   if (provider === 'codex') return tokens([u.input_tokens - (u.cached_input_tokens ?? 0) - (u.cache_write_input_tokens ?? 0), u.cached_input_tokens ?? 0, u.cache_write_input_tokens ?? 0, u.output_tokens, u.reasoning_output_tokens ?? 0], 'Codex log');
   return tokens([u.inputTokens - u.cachedReadTokens - u.cacheCreationTokens, u.cachedReadTokens, u.cacheCreationTokens, u.outputTokens, u.reasoningTokens], 'Grok log');
 }
@@ -204,12 +204,15 @@ async function readCache(home, noProjects, warn) {
   const vModern = Number.isInteger(c.version) && c.version >= 17;
   requireThat(c.version === found.version && (c.version === 5 || vModern) && Array.isArray(c.models) && Array.isArray(c.sessions) && c.sources && typeof c.sources === 'object' && !Array.isArray(c.sources) && c.files && typeof c.files === 'object' && !Array.isArray(c.files), 'T3 usage cache: expected version 5 or 17+ structure');
   requireThat(c.models.every(m => m === '<synthetic>' || safeId(m)) && c.sessions.every(s => typeof s === 'string'), 'T3 usage cache: invalid model/session dictionaries');
+  // New version numbers are fine, but new structure could hold rows or meaning that sampling cannot see.
+  requireThat(Object.entries(c).every(([k, v]) => v === null || typeof v !== 'object' || ['models', 'sessions', 'sources', 'files', 'coveredSince'].includes(k)), 'T3 usage cache: unknown top-level data');
   const roots = sourceRoots(home);
   for (const [k, s] of Object.entries(c.sources)) requireThat(roots.some(r => k === `${r.provider}\0${r.dir}` && s.dir === r.dir), 'T3 usage cache: unverified source root');
   const events = [], grokTurns = [], seen = new Map(), sampled = new Set(), hasRaw = new Set();
   let verified = 0, duplicates = 0, synthetic = 0, missingRaw = 0;
   for (const [file, entry] of Object.entries(c.files).sort(([a], [b]) => a.localeCompare(b))) {
     requireThat(entry && typeof entry === 'object', 'T3 usage cache: invalid file metadata');
+    requireThat(Object.entries(entry).every(([k, v]) => !Array.isArray(v) || k === 'r' || k === 't'), 'T3 usage cache: unknown per-file rows');
     const root = roots.find(r => entry.p === r.provider && matchRootDir(r, file));
     const matchedDir = root ? matchRootDir(root, file) : null;
     requireThat(root && matchedDir && c.sources[`${root.provider}\0${root.dir}`] && path.resolve(file) === file && Array.isArray(entry.r) && (entry.t === undefined || (vModern && Array.isArray(entry.t))), 'T3 usage cache: invalid file entry');
@@ -218,7 +221,7 @@ async function readCache(home, noProjects, warn) {
     const available = fs.existsSync(file);
     const wanted = [];
     for (const [r] of rows) {
-      const maxLen = c.version === 17 ? 14 : (c.version === 18 ? 15 : Infinity);
+      const maxLen = c.version === 17 ? 14 : 15;
       const layoutOk = c.version === 5
         ? Array.isArray(r) && r.length === 11 && (r[10] === 0 || r[10] === 1)
         : Array.isArray(r) && r.length >= 11 && r.length <= maxLen && (r[10] === 0 || r[10] === 1 || r[10] === 2) && (r.length <= 11 || r[11] === null || (isCount(r[11]) && r[11] < c.models.length)) && (r.length <= 12 || r[12] === null || typeof r[12] === 'string') && (r.length <= 13 || r[13] === null || (isCount(r[13]) && r[13] <= r[5])) && (r.length <= 14 || r[14] === null || (isCount(r[14]) && r[14] > 0));
@@ -244,11 +247,13 @@ async function readCache(home, noProjects, warn) {
     for (const [r, part] of rows) {
       const model = c.models[r[1]];
       if (model === '<synthetic>') { synthetic++; continue; }
+      // Only Grok's cached cost is checked against raw logs. Elsewhere ignore it, both here and when pricing.
+      const cachedCost = entry.p === 'grok' ? r[9] : null;
       // A millisecond timestamp alone is not unique: several genuine calls can share it.
-      const key = r[8] === null ? JSON.stringify([root.instance, c.sessions[r[2]], r[0], model, ...r.slice(3, 8), r[9]]) : `${root.instance}:${r[8]}`;
+      const key = r[8] === null ? JSON.stringify([root.instance, c.sessions[r[2]], r[0], model, ...r.slice(3, 8), cachedCost]) : `${root.instance}:${r[8]}`;
       // Verified Claude forked transcripts can re-log the same message ID with identical model/tokens/cost at a later timestamp; keep the earliest timestamp deterministically.
       const isClaudeForkKey = entry.p === 'claude' && r[8] !== null;
-      const signature = isClaudeForkKey ? JSON.stringify([model, ...r.slice(3, 8), r[9]]) : JSON.stringify([r[0], model, ...r.slice(3, 8), r[9]]);
+      const signature = isClaudeForkKey ? JSON.stringify([model, ...r.slice(3, 8), cachedCost]) : JSON.stringify([r[0], model, ...r.slice(3, 8), cachedCost]);
       const nth = r[8] === null ? (partCounts[part].get(key) ?? 0) + 1 : 1;
       if (r[8] === null) partCounts[part].set(key, nth);
       if (seen.has(key)) {
@@ -262,7 +267,7 @@ async function readCache(home, noProjects, warn) {
       } else {
         seen.set(key, { signature, emitted: nth, event: null });
       }
-      let requests = 1, cost = r[9];
+      let requests = 1, cost = cachedCost;
       if (entry.p === 'grok') {
         const usage = info.grok.get(JSON.stringify([r[0], model, ...r.slice(3, 8)]));
         requireThat(usage, 'Grok cache: raw model call counts unavailable');

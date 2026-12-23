@@ -143,14 +143,17 @@ never process arguments or diagnostic output.
 
 ## Counting and privacy rules
 
-- The v5 T3 cache supplies Claude, Codex subscription, Codex API and Grok history.
-  All 11 columns, dictionaries, source roots and token bounds are checked. Samples
+- The newest T3 cache (v5, or v17 and later) supplies Claude, Codex subscription, Codex API and Grok history.
+  Newer versions are accepted while the structure stays known; an extra column,
+  row list or table stops the run until it is reviewed.
+  The 11 base columns, dictionaries, source roots and token bounds are checked. Samples
   for every source/model/flag are checked against raw usage records on every run.
   Grok raw per-model turn counters supply `modelCalls` (a cached row can contain
   many requests) and verify cost ticks divided by 10,000,000,000.
 - Claude input is already uncached. Codex input includes cache reads **and writes**,
-  so both are subtracted. Output already includes reasoning. Claude's cache does
-  not preserve thinking counters; its informational reasoning column stays zero.
+  so both are subtracted. Output already includes reasoning. The informational
+  reasoning column holds Claude's `output_tokens_details.thinking_tokens` (zero when
+  a log has none) and must equal the raw log; it never adds to totals or cost.
 - Cached dedupe keys prevent duplicate Claude blocks/Grok turns. Codex duplicate
   fingerprints across files of the same session are collapsed; separate sessions
   and genuine calls within a file at the same millisecond are retained. The cache already suppresses inherited
@@ -240,7 +243,8 @@ No `immutable=1`, detached main-file copy, or live journal-mode changes are used
 
 ## Pricing
 
-Explicit provider-reported cost wins, including an explicit zero. OpenCode model
+Explicit provider-reported cost wins, including an explicit zero. A cost cached for
+Claude or Codex is ignored, because no raw log confirms it. OpenCode model
 IDs retain their provider prefix so routes using provider cost do not collide
 with cache models priced from list rates. Alias resolution precedes exact,
 provider-prefixed and punctuation-normalized LiteLLM rate lookup. Prices are USD
