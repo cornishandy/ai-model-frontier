@@ -1091,12 +1091,23 @@ test('T3 v22 cache: Claude thinking tokens are checked against raw logs and neve
   put(v22File,full);put(changesFile,changes);
   const merged=await read();
   assert.equal(merged.rows.length,1);assert.deepEqual(merged.rows[0].slice(3,9),[3,6,270,31,24,9]);
-  // `order` lists what T3 still keeps, as [start, count] over base files then new ones: here the new file was dropped.
-  const baseCount=Object.keys(full.files).length;
-  put(changesFile,{...changes,order:[[0,baseCount]]});
-  assert.deepEqual((await read()).rows[0].slice(3,9),[2,4,180,21,16,6]);
-  put(changesFile,{...changes,order:[[0,baseCount+5]]});
-  await assert.rejects(collect({...options,home:h}),/invalid changes order/);
+  // `order` lists what T3 still keeps, as [start, count] over base files then new ones. Here it is out of
+  // sequence and drops the last base file (Grok).
+  const baseCount=Object.keys(full.files).length;assert.equal(Object.keys(full.files).at(-1),gf.replace(home,h));
+  put(changesFile,{...changes,order:[[baseCount,1],[1,baseCount-2],[0,1]]});
+  const reordered=await read();
+  assert.deepEqual(reordered.rows[0].slice(3,9),[3,6,270,31,24,9]);
+  assert(merged.payload.instances.some(x=>x.id==='grok'));assert(!reordered.payload.instances.some(x=>x.id==='grok'));
+  // Out of range, a repeated file, or a dropped changed file means T3's numbering is no longer understood.
+  for(const order of [[[0,baseCount+5]],[[0,baseCount+1],[0,1]],[[0,baseCount]]]){put(changesFile,{...changes,order});await assert.rejects(collect({...options,home:h}),/invalid changes order/);}
+  // T3 may fold the changes in while they are being read: new full cache first, then the changes file goes.
+  put(changesFile,changes);
+  const folded={...structuredClone(full),baseId:'base-2',models:[...full.models,'other-model'],files:{...full.files,...structuredClone(changes.files)}};
+  for(const f of [claudeFile,newFile]) for(const row of folded.files[f].r) row[1]=0;
+  const realRead=fs.readFileSync;let folds=0;
+  fs.readFileSync=(file,...rest)=>{const text=realRead(file,...rest);if((file===v22File||file===changesFile)&&!folds++){put(v22File,folded);fs.unlinkSync(changesFile);}return text;};
+  try{assert.deepEqual((await read()).payload.days,merged.payload.days);}finally{fs.readFileSync=realRead;}
+  assert(folds>0);put(v22File,full);
   // A changes file left over from another base is ignored, as T3 does.
   older.message.usage.cache_creation_input_tokens=10;writeRaw({thinking_tokens:6});
   put(changesFile,{...changes,baseId:'base-0'});

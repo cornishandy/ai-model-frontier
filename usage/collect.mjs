@@ -77,7 +77,7 @@ async function *lines(file, label) {
 }
 
 function cacheTokens(provider, u) {
-  if (provider === 'claude') return tokens([u.input_tokens, u.cache_read_input_tokens ?? 0, u.cache_creation_input_tokens ?? 0, u.output_tokens, u.output_tokens_details?.thinking_tokens ?? 0], 'Claude log');
+  if (provider === 'claude') return tokens([u.input_tokens, u.cache_read_input_tokens ?? 0, u.cache_creation_input_tokens ?? 0, u.output_tokens, Math.min(u.output_tokens, u.output_tokens_details?.thinking_tokens ?? 0)], 'Claude log'); // T3 caps thinking at output too.
   if (provider === 'codex') return tokens([u.input_tokens - (u.cached_input_tokens ?? 0) - (u.cache_write_input_tokens ?? 0), u.cached_input_tokens ?? 0, u.cache_write_input_tokens ?? 0, u.output_tokens, u.reasoning_output_tokens ?? 0], 'Codex log');
   return tokens([u.inputTokens - u.cachedReadTokens - u.cacheCreationTokens, u.cachedReadTokens, u.cacheCreationTokens, u.outputTokens, u.reasoningTokens], 'Grok log');
 }
@@ -211,19 +211,23 @@ async function readCache(home, noProjects, warn) {
     for (const [k, s] of Object.entries(c.sources)) requireThat(roots.some(r => k === `${r.provider}\0${r.dir}` && s.dir === r.dir), 'T3 usage cache: unverified source root');
     return c;
   };
+  // T3 keeps recent changes beside the full cache until about a quarter of it differs. Read them first: T3
+  // replaces the full cache before removing them, so the pair either matches or the full cache already has them.
+  const changesFile = `${found.file}.changes`;
+  let changes = null;
+  try { changes = readDocument(changesFile); } catch (error) { if (fs.existsSync(changesFile)) throw error; }
   const base = readDocument(found.file);
   // Each entry keeps its own document, because row indexes point into that document's dictionaries.
   let cached = new Map(Object.entries(base.files).map(([file, entry]) => [file, { entry, c: base }]));
-  // T3 keeps recent changes beside the full cache until about a quarter of it differs. Like T3, ignore a
-  // changes file written for another base, let its entries replace whole files, and drop files its order omits.
-  const changesFile = `${found.file}.changes`;
-  const changes = typeof base.baseId === 'string' && fs.existsSync(changesFile) ? readDocument(changesFile) : null;
-  if (changes && changes.baseId === base.baseId) {
+  // Like T3, ignore changes written for another base, let their entries replace whole files, and drop files their order omits.
+  if (changes && typeof base.baseId === 'string' && changes.baseId === base.baseId) {
     for (const [file, entry] of Object.entries(changes.files)) cached.set(file, { entry, c: changes });
     if (changes.order !== undefined) {
       const all = [...cached];
       requireThat(Array.isArray(changes.order) && changes.order.every(x => Array.isArray(x) && x.length === 2 && isCount(x[0]) && isCount(x[1]) && x[1] > 0 && x[0] + x[1] <= all.length), 'T3 usage cache: invalid changes order');
       cached = new Map(changes.order.flatMap(([start, n]) => all.slice(start, start + n)));
+      // T3 lists each kept file once and never omits a changed one; anything else means the numbering changed.
+      requireThat(cached.size === changes.order.reduce((sum, [, n]) => sum + n, 0) && Object.keys(changes.files).every(file => cached.has(file)), 'T3 usage cache: invalid changes order');
     }
   }
   const events = [], grokTurns = [], seen = new Map(), sampled = new Set(), hasRaw = new Set();
