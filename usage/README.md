@@ -146,6 +146,8 @@ never process arguments or diagnostic output.
 - The newest T3 cache (v5, or v17 and later) supplies Claude, Codex subscription, Codex API and Grok history.
   Newer versions are accepted while the structure stays known; an extra column,
   row list or table stops the run until it is reviewed.
+  T3's `.changes` file beside the cache holds recent edits and is merged the way
+  T3 merges it.
   The 11 base columns, dictionaries, source roots and token bounds are checked. Samples
   for every source/model/flag are checked against raw usage records on every run.
   Grok raw per-model turn counters supply `modelCalls` (a cached row can contain

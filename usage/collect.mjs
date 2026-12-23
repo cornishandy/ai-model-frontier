@@ -200,19 +200,39 @@ function findUsageCache(home) {
 async function readCache(home, noProjects, warn) {
   const found = findUsageCache(home);
   if (!found) { warn('T3 usage cache is missing'); return { events: [], grokTurns: [], verified: 0, duplicates: 0, synthetic: 0, missingRaw: 0, missingSource: true }; }
-  const c = readJSON(found.file, 'T3 usage cache');
-  const vModern = Number.isInteger(c.version) && c.version >= 17;
-  requireThat(c.version === found.version && (c.version === 5 || vModern) && Array.isArray(c.models) && Array.isArray(c.sessions) && c.sources && typeof c.sources === 'object' && !Array.isArray(c.sources) && c.files && typeof c.files === 'object' && !Array.isArray(c.files), 'T3 usage cache: expected version 5 or 17+ structure');
-  requireThat(c.models.every(m => m === '<synthetic>' || safeId(m)) && c.sessions.every(s => typeof s === 'string'), 'T3 usage cache: invalid model/session dictionaries');
-  // New version numbers are fine, but new structure could hold rows or meaning that sampling cannot see.
-  requireThat(Object.entries(c).every(([k, v]) => v === null || typeof v !== 'object' || ['models', 'sessions', 'sources', 'files', 'coveredSince'].includes(k)), 'T3 usage cache: unknown top-level data');
   const roots = sourceRoots(home);
-  for (const [k, s] of Object.entries(c.sources)) requireThat(roots.some(r => k === `${r.provider}\0${r.dir}` && s.dir === r.dir), 'T3 usage cache: unverified source root');
+  const readDocument = file => {
+    const c = readJSON(file, 'T3 usage cache');
+    const vModern = Number.isInteger(c.version) && c.version >= 17;
+    requireThat(c.version === found.version && (c.version === 5 || vModern) && Array.isArray(c.models) && Array.isArray(c.sessions) && c.sources && typeof c.sources === 'object' && !Array.isArray(c.sources) && c.files && typeof c.files === 'object' && !Array.isArray(c.files), 'T3 usage cache: expected version 5 or 17+ structure');
+    requireThat(c.models.every(m => m === '<synthetic>' || safeId(m)) && c.sessions.every(s => typeof s === 'string'), 'T3 usage cache: invalid model/session dictionaries');
+    // New version numbers are fine, but new structure could hold rows or meaning that sampling cannot see.
+    requireThat(Object.entries(c).every(([k, v]) => v === null || typeof v !== 'object' || ['models', 'sessions', 'sources', 'files', 'coveredSince', 'order'].includes(k)), 'T3 usage cache: unknown top-level data');
+    for (const [k, s] of Object.entries(c.sources)) requireThat(roots.some(r => k === `${r.provider}\0${r.dir}` && s.dir === r.dir), 'T3 usage cache: unverified source root');
+    return c;
+  };
+  const base = readDocument(found.file);
+  // Each entry keeps its own document, because row indexes point into that document's dictionaries.
+  let cached = new Map(Object.entries(base.files).map(([file, entry]) => [file, { entry, c: base }]));
+  // T3 keeps recent changes beside the full cache until about a quarter of it differs. Like T3, ignore a
+  // changes file written for another base, let its entries replace whole files, and drop files its order omits.
+  const changesFile = `${found.file}.changes`;
+  const changes = typeof base.baseId === 'string' && fs.existsSync(changesFile) ? readDocument(changesFile) : null;
+  if (changes && changes.baseId === base.baseId) {
+    for (const [file, entry] of Object.entries(changes.files)) cached.set(file, { entry, c: changes });
+    if (changes.order !== undefined) {
+      const all = [...cached];
+      requireThat(Array.isArray(changes.order) && changes.order.every(x => Array.isArray(x) && x.length === 2 && isCount(x[0]) && isCount(x[1]) && x[1] > 0 && x[0] + x[1] <= all.length), 'T3 usage cache: invalid changes order');
+      cached = new Map(changes.order.flatMap(([start, n]) => all.slice(start, start + n)));
+    }
+  }
   const events = [], grokTurns = [], seen = new Map(), sampled = new Set(), hasRaw = new Set();
   let verified = 0, duplicates = 0, synthetic = 0, missingRaw = 0;
-  for (const [file, entry] of Object.entries(c.files).sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [file, { entry, c }] of [...cached].sort(([a], [b]) => a.localeCompare(b))) {
+    const vModern = c.version >= 17;
     requireThat(entry && typeof entry === 'object', 'T3 usage cache: invalid file metadata');
-    requireThat(Object.entries(entry).every(([k, v]) => !Array.isArray(v) || k === 'r' || k === 't'), 'T3 usage cache: unknown per-file rows');
+    // `mt` lists malformed-record times and `cs` is T3's scanner state; neither holds usage.
+    requireThat(Object.entries(entry).every(([k, v]) => v === null || typeof v !== 'object' || ['r', 't', 'mt', 'cs'].includes(k)), 'T3 usage cache: unknown per-file rows');
     const root = roots.find(r => entry.p === r.provider && matchRootDir(r, file));
     const matchedDir = root ? matchRootDir(root, file) : null;
     requireThat(root && matchedDir && c.sources[`${root.provider}\0${root.dir}`] && path.resolve(file) === file && Array.isArray(entry.r) && (entry.t === undefined || (vModern && Array.isArray(entry.t))), 'T3 usage cache: invalid file entry');

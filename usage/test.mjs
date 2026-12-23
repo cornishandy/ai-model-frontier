@@ -1021,7 +1021,7 @@ test('T3 v17 cache, codex_lean, zstd logs, token_usage_record, empty Grok turns,
   // New structure stops the run: an extra column, another per-file row list, or another top-level table.
   const v25Column=structuredClone(v25);v25Column.files[gfCopy].r[0].push('future-meta');put(v25File,v25Column);
   await assert.rejects(collect({...options,home:h}),/row layout changed/);
-  const v25Rows=structuredClone(v25);v25Rows.files[gfCopy].x=[];put(v25File,v25Rows);
+  const v25Rows=structuredClone(v25);v25Rows.files[gfCopy].x={rows:[]};put(v25File,v25Rows);
   await assert.rejects(collect({...options,home:h}),/unknown per-file rows/);
   put(v25File,{...v25,moreFiles:{}});
   await assert.rejects(collect({...options,home:h}),/unknown top-level data/);
@@ -1070,6 +1070,30 @@ test('T3 v22 cache: Claude thinking tokens are checked against raw logs and neve
   const priced=build(6,0);for(const e of Object.values(priced.files)) if(e.p!=='grok') e.r.forEach((row,n)=>{row[9]=999+n;});
   put(v22File,priced);const ignored=await read();
   assert.deepEqual(ignored.payload.days,thinking.payload.days);assert.deepEqual(ignored.payload.hours,thinking.payload.hours);
+  // T3 keeps recent changes in a second file with its own dictionaries; without it, totals go stale.
+  const changesFile=v22File+'.changes',newFile=path.join(path.dirname(claudeFile),'later.jsonl');
+  const later={...structuredClone(older),timestamp:new Date(ts+2000).toISOString(),requestId:'req3'};later.message.id='msg3';later.message.usage.output_tokens_details={thinking_tokens:3};
+  put(newFile,JSON.stringify(later)+'\n');
+  const full={...build(6,0),baseId:'base-1'},grownRow=structuredClone(full.files[claudeFile].r[2]);grownRow[1]=1;grownRow[2]=0;grownRow[5]=11;
+  older.message.usage.cache_creation_input_tokens=11;writeRaw({thinking_tokens:6});
+  const changedRows=full.files[claudeFile].r.slice(0,2).map(row=>[row[0],1,...row.slice(2)]);
+  const changes={version:22,baseId:'base-1',sources:full.sources,models:['other-model',cache.models[0]],sessions:['private-session-marker'],files:{
+    [claudeFile]:{p:'claude',mt:[ts],cs:null,r:[...changedRows,grownRow],t:[]},
+    [newFile]:{p:'claude',r:[[ts+2000,1,0,2,90,10,8,3,'msg3:req3',null,0,null]],t:[]}}};
+  put(v22File,full);put(changesFile,changes);
+  const merged=await read();
+  assert.equal(merged.rows.length,1);assert.deepEqual(merged.rows[0].slice(3,9),[3,6,270,31,24,9]);
+  // `order` lists what T3 still keeps, as [start, count] over base files then new ones: here the new file was dropped.
+  const baseCount=Object.keys(full.files).length;
+  put(changesFile,{...changes,order:[[0,baseCount]]});
+  assert.deepEqual((await read()).rows[0].slice(3,9),[2,4,180,21,16,6]);
+  put(changesFile,{...changes,order:[[0,baseCount+5]]});
+  await assert.rejects(collect({...options,home:h}),/invalid changes order/);
+  // A changes file left over from another base is ignored, as T3 does.
+  older.message.usage.cache_creation_input_tokens=10;writeRaw({thinking_tokens:6});
+  put(changesFile,{...changes,baseId:'base-0'});
+  assert.deepEqual((await read()).payload.days,thinking.payload.days);
+  fs.unlinkSync(changesFile);
   // A thinking count that disagrees with the raw log, or exceeds output, fails closed.
   for(const wrong of [0,5]){put(v22File,build(wrong,0));await assert.rejects(collect({...options,home:h}),/claude cache: sampled rows do not match raw logs/);}
   put(v22File,build(9,0));await assert.rejects(collect({...options,home:h}),/reasoning must be a subset of output/);
