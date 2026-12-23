@@ -1004,10 +1004,30 @@ test('T3 v17 cache, codex_lean, zstd logs, token_usage_record, empty Grok turns,
   const v18BadCalls=structuredClone(v18);v18BadCalls.files[gfCopy].r[0][14]=99;put(v18File,v18BadCalls);
   await assert.rejects(collect({...options,home:h}),/call-count column no longer matches/);
   fs.unlinkSync(v18File);
-  // Unknown v19 cache fails closed.
-  const v19File=path.join(h,'.t3/userdata/usage-scan-cache-v19.json');put(v19File,{...v17,version:19});
-  await assert.rejects(collect({...options,home:h}),/expected version 5, 17 or 18/);
+  // Future compatible versions (v19, v25+ with optional trailing metadata columns) work automatically while still verifying against raw logs.
+  const v19File=path.join(h,'.t3/userdata/usage-scan-cache-v19.json');put(v19File,{...v18,version:19});
+  const v19Res=await collect({...options,home:h});
+  assert.equal(validatePayload(v19Res.payload,{home:h}),true);
   fs.unlinkSync(v19File);
+  const v25File=path.join(h,'.t3/userdata/usage-scan-cache-v25.json');
+  const v25={...structuredClone(v18),version:25};
+  v25.files[gfCopy].r[0]=[...v25.files[gfCopy].r[0],'future-meta'];
+  const archLean=path.join(h,'.codex-t3-lean/archived_sessions/arch.jsonl');
+  put(archLean,JSON.stringify({type:'session_meta',payload:{id:'arch-s1',cwd:'/work/ai-model-frontier'}})+'\n'+JSON.stringify({type:'turn_context',payload:{model:'gpt-6.2-sol'}})+'\n'+JSON.stringify({timestamp:new Date(ts+60000).toISOString(),payload:{type:'token_count',info:{last_token_usage:{input_tokens:50,cached_input_tokens:10,cache_write_input_tokens:0,output_tokens:5,reasoning_output_tokens:1}}}})+'\n');
+  v25.files[archLean]={p:'codex',r:[[ts+60000,v25.models.indexOf('gpt-6.2-sol'),0,40,10,0,5,1,null,null,0]]};
+  put(v25File,v25);
+  const v25Res=await collect({...options,home:h});
+  assert.equal(validatePayload(v25Res.payload,{home:h}),true);
+  fs.unlinkSync(archLean);
+  // Unsupported legacy gap version (e.g. v6) and malformed v25 rows still fail closed.
+  const v25Bad=structuredClone(v25);v25Bad.files[gfCopy].r[0][14]=99;put(v25File,v25Bad);
+  await assert.rejects(collect({...options,home:h}),/call-count column no longer matches/);
+  fs.unlinkSync(v25File);
+  const v6File=path.join(h,'.t3/userdata/usage-scan-cache-v6.json');put(v6File,{...v17,version:6});
+  fs.unlinkSync(v17File);
+  await assert.rejects(collect({...options,home:h}),/expected version 5 or 17\+ structure/);
+  fs.unlinkSync(v6File);
+  put(v17File,v17);
   // An instance whose only cached file is pruned (zero live verification) still fails closed.
   fs.unlinkSync(leanFile);
   await assert.rejects(collect({...options,home:h}),/cannot verify a model against raw logs/);

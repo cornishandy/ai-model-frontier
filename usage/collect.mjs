@@ -166,14 +166,22 @@ async function inspectFile(file, provider, wanted, scanAll = false) {
 }
 
 function sourceRoots(home) {
+  const codexExtras = (profileDir, instance) => [
+    path.join(home, profileDir, 'archived_sessions'),
+    path.join(home, '.t3/userdata/usage/codex-samples', Buffer.from(instance, 'utf8').toString('hex')),
+  ];
   return [
     { provider: 'claude', instance: 'claudeAgent', dir: path.join(home, '.claude/projects') },
-    { provider: 'codex', instance: 'codex', dir: path.join(home, '.codex/sessions') },
-    { provider: 'codex', instance: 'codex_lean', dir: path.join(home, '.codex-t3-lean/sessions') },
-    { provider: 'codex', instance: 'codex_openai_api', dir: path.join(home, '.codex-t3-api/sessions') },
+    { provider: 'codex', instance: 'codex', dir: path.join(home, '.codex/sessions'), extraDirs: codexExtras('.codex', 'codex') },
+    { provider: 'codex', instance: 'codex_lean', dir: path.join(home, '.codex-t3-lean/sessions'), extraDirs: codexExtras('.codex-t3-lean', 'codex_lean') },
+    { provider: 'codex', instance: 'codex_openai_api', dir: path.join(home, '.codex-t3-api/sessions'), extraDirs: codexExtras('.codex-t3-api', 'codex_openai_api') },
     { provider: 'grok', instance: 'grok', dir: path.join(home, '.grok/sessions') },
     { provider: 'pi', instance: 'pi', dir: path.join(home, '.pi/agent/sessions'), emptyOnly: true },
   ];
+}
+
+function matchRootDir(root, file) {
+  return [root.dir, ...(root.extraDirs || [])].find(d => file.startsWith(d + path.sep)) || null;
 }
 
 function findUsageCache(home) {
@@ -193,7 +201,8 @@ async function readCache(home, noProjects, warn) {
   const found = findUsageCache(home);
   if (!found) { warn('T3 usage cache is missing'); return { events: [], grokTurns: [], verified: 0, duplicates: 0, synthetic: 0, missingRaw: 0, missingSource: true }; }
   const c = readJSON(found.file, 'T3 usage cache');
-  requireThat(c.version === found.version && (c.version === 5 || c.version === 17 || c.version === 18) && Array.isArray(c.models) && Array.isArray(c.sessions) && c.sources && typeof c.sources === 'object' && !Array.isArray(c.sources) && c.files && typeof c.files === 'object' && !Array.isArray(c.files), 'T3 usage cache: expected version 5, 17 or 18 structure');
+  const vModern = Number.isInteger(c.version) && c.version >= 17;
+  requireThat(c.version === found.version && (c.version === 5 || vModern) && Array.isArray(c.models) && Array.isArray(c.sessions) && c.sources && typeof c.sources === 'object' && !Array.isArray(c.sources) && c.files && typeof c.files === 'object' && !Array.isArray(c.files), 'T3 usage cache: expected version 5 or 17+ structure');
   requireThat(c.models.every(m => m === '<synthetic>' || safeId(m)) && c.sessions.every(s => typeof s === 'string'), 'T3 usage cache: invalid model/session dictionaries');
   const roots = sourceRoots(home);
   for (const [k, s] of Object.entries(c.sources)) requireThat(roots.some(r => k === `${r.provider}\0${r.dir}` && s.dir === r.dir), 'T3 usage cache: unverified source root');
@@ -201,14 +210,15 @@ async function readCache(home, noProjects, warn) {
   let verified = 0, duplicates = 0, synthetic = 0, missingRaw = 0;
   for (const [file, entry] of Object.entries(c.files).sort(([a], [b]) => a.localeCompare(b))) {
     requireThat(entry && typeof entry === 'object', 'T3 usage cache: invalid file metadata');
-    const root = roots.find(r => entry.p === r.provider && file.startsWith(r.dir + path.sep));
-    requireThat(root && c.sources[`${root.provider}\0${root.dir}`] && path.resolve(file) === file && Array.isArray(entry.r) && (entry.t === undefined || ((c.version === 17 || c.version === 18) && Array.isArray(entry.t))), 'T3 usage cache: invalid file entry');
+    const root = roots.find(r => entry.p === r.provider && matchRootDir(r, file));
+    const matchedDir = root ? matchRootDir(root, file) : null;
+    requireThat(root && matchedDir && c.sources[`${root.provider}\0${root.dir}`] && path.resolve(file) === file && Array.isArray(entry.r) && (entry.t === undefined || (vModern && Array.isArray(entry.t))), 'T3 usage cache: invalid file entry');
     const rows = entry.t?.length ? [...entry.r.map(r => [r, 'r']), ...entry.t.map(r => [r, 't'])] : entry.r.map(r => [r, 'r']);
     if (root.emptyOnly) { requireThat(rows.length === 0, 'T3 usage cache: unverified provider rows'); continue; }
     const available = fs.existsSync(file);
     const wanted = [];
     for (const [r] of rows) {
-      const maxLen = c.version === 18 ? 15 : 14;
+      const maxLen = c.version === 17 ? 14 : (c.version === 18 ? 15 : Infinity);
       const layoutOk = c.version === 5
         ? Array.isArray(r) && r.length === 11 && (r[10] === 0 || r[10] === 1)
         : Array.isArray(r) && r.length >= 11 && r.length <= maxLen && (r[10] === 0 || r[10] === 1 || r[10] === 2) && (r.length <= 11 || r[11] === null || (isCount(r[11]) && r[11] < c.models.length)) && (r.length <= 12 || r[12] === null || typeof r[12] === 'string') && (r.length <= 13 || r[13] === null || (isCount(r[13]) && r[13] <= r[5])) && (r.length <= 14 || r[14] === null || (isCount(r[14]) && r[14] > 0));
@@ -220,7 +230,7 @@ async function readCache(home, noProjects, warn) {
       if (!sampled.has(sampleKey) && available) { const sample = [...r]; sample.model = c.models[r[1]]; wanted.push(sample); sampled.add(sampleKey); }
     }
     if (!rows.length) continue;
-    if (available) requireThat(fs.realpathSync(file).startsWith(fs.realpathSync(root.dir) + path.sep), 'T3 usage cache: raw file escapes its source root');
+    if (available) requireThat(fs.realpathSync(file).startsWith(fs.realpathSync(matchedDir) + path.sep), 'T3 usage cache: raw file escapes its source root');
     let info = { project: null, grok: new Map() };
     if (available && (wanted.length || !noProjects || entry.p === 'grok')) {
       info = await inspectFile(file, entry.p, wanted, entry.p === 'grok');
