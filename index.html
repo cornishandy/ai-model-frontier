@@ -8438,14 +8438,14 @@
     if (!usageCred || usageBusy) return;
     usageBusy = true; usageMsg = null; renderUsage();
     let cache = load(USAGE_CACHE_KEY, null), note = null;
-    if (cache?.gist !== usageCred.gist || !cache.env) cache = null;
+    if (cache?.gist !== usageCred.gist || !cache.env || !(cache.checked > 0)) cache = null;
     try {
       if (force || !cache || !(Date.now() - cache.checked < USAGE_EVERY)) {
         try { cache = await usageFetch(cache); if (force && cache.same) note = { text: 'No newer numbers on GitHub yet.' }; }
-        catch (err) { if (!cache) throw err; note = { text: `${usageWhy(err)} Showing this device's copy from ${ago(new Date(cache.checked).toISOString())}.`, error: true }; }
+        catch (err) { if (!cache) throw err; note = { text: `${usageWhy(err)} Showing this device's copy from `, at: cache.checked, error: true }; }
       }
-      usageChecked = cache.checked;
-      U = usagePrep(await usageDecrypt(cache.env));
+      const d = usagePrep(await usageDecrypt(cache.env));
+      U = d; usageChecked = cache.checked; // together: a redraw while it unpacks still shows the old numbers with their own check
       applyUsageTurnCosts(U.d);
       datesOf();
       usageMsg = note;
@@ -8760,6 +8760,13 @@
     return list;
   }
 
+  // The ages in the status line keep counting while the card stays open: every minute, and at once when you come back to
+  // the tab (a hidden tab's timers can stop). Only their text changes, so focus and anything half typed stay put.
+  const uAgo = (t) => `<span data-ago="${+t}">${esc(ago(+t))}</span>`;
+  const usageTick = () => $('usageStatus').querySelectorAll('[data-ago]').forEach((el) => { el.textContent = ago(+el.dataset.ago); });
+  setInterval(usageTick, 60e3);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) usageTick(); });
+
   function renderUsage() {
     const card = $('usageCard'); if (!card.open) return;
     $('usageLocked').hidden = !!usageCred; $('usageBar').hidden = !usageCred; $('usageBody').hidden = !usageCred || !U;
@@ -8769,11 +8776,11 @@
     st.classList.toggle('error', !usageBusy && !!usageMsg?.error);
     $('usageRefresh').disabled = usageBusy;
     if (!U) { st.textContent = usageBusy ? 'Loading your usage…' : usageMsg?.text || ''; return; }
-    const d = U.d, gen = new Date(d.generatedAt), age = (Date.now() - gen) / 36e5;
+    const d = U.d, gen = new Date(d.generatedAt), age = (usageChecked - gen) / 36e5; // at the last check: an open tab that hasn't looked since says nothing about the collector
     let when = gen.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     try { when = gen.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: d.tz, timeZoneName: 'short' }); } catch {}
-    st.innerHTML = `${usageBusy ? 'Checking GitHub… · ' : ''}Numbers as of <b>${esc(when)}</b> (${esc(ago(d.generatedAt))})${age > 26 ? ' — <span class="error">over a day old: is the collector still running on the Mac?</span>' : ''} · days are ${esc(d.tz || 'local')} time · checked ${esc(ago(new Date(usageChecked).toISOString()))}` +
-      (usageMsg && !usageBusy ? ` · <span class="${usageMsg.error ? 'error' : ''}">${esc(usageMsg.text)}</span>` : '');
+    st.innerHTML = `${usageBusy ? 'Checking GitHub… · ' : ''}Numbers as of <b>${esc(when)}</b> (${uAgo(gen)})${age > 26 ? ' — <span class="error">over a day old: is the collector still running on the Mac?</span>' : ''} · days are ${esc(d.tz || 'local')} time · checked ${uAgo(usageChecked)}` +
+      (usageMsg && !usageBusy ? ` · <span class="${usageMsg.error ? 'error' : ''}">${esc(usageMsg.text)}${usageMsg.at ? uAgo(usageMsg.at) + '.' : ''}</span>` : '');
     // what the collector says it couldn't count (the full list is under Method & caveats)
     const gaps = usageGaps();
     if (gaps.length) st.insertAdjacentHTML('beforeend', ` · <span class="u-gap" title="${esc(usageCoverageNotes().filter((x) => x.gap).map((x) => uText(x.html)).join('\n'))}">Missing: ${gaps.slice(0, 2).map(esc).join(' · ')}${gaps.length > 2 ? ` · +${gaps.length - 2} more` : ''}</span> <button type="button" class="u-link" id="usageGapBtn" title="Open Method &amp; caveats">details</button>`);
