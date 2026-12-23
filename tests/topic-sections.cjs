@@ -51,9 +51,10 @@ async function check(type) {
     await page.fill('#menuSearch', 'excel'); const found = await listed(page); assert.ok(['waits', 'single', 'argoBench', 'everyone'].every((k) => found.includes('ext:' + k)), 'searching "excel" finds the whole section'); await page.fill('#menuSearch', '');
     await page.click('.mi[data-k="ext:waits"]'); await page.click('#xSel');
     const costs = (await listed(page)).filter((k) => /Cost$/.test(k) && k.startsWith('ext:')); assert.deepEqual(costs, ['ext:waitsCost'], 'only the charted benchmark offers its own cost, even a waiting one');
-    // "Your index" from the picker's list keeps its own benchmarks: topic boards stay out of it
-    await page.keyboard.press('Escape'); await page.evaluate(() => { const s = document.querySelector('.basisSel'); s.value = 'listed'; s.dispatchEvent(new Event('change', { bubbles: true })); });
-    await page.click('#ySel'); await page.hover('.mi[data-k="myIndex"]'); const mix = await page.locator('#mtip').innerText(); assert.match(mix, /weighted: /); assert.doesNotMatch(mix, /everyone|controls|picked/, 'topic boards do not join an index by themselves');
+    // a ready-made average keeps to the general benchmarks: topic boards join only when you tick them
+    await page.keyboard.press('Escape'); await page.click('#ySel'); await page.click('#menuTabs [data-v="avg"]'); await page.selectOption('#avgFrom', 'C');
+    const ticked = () => page.$$eval('#menuList .mi[aria-checked="true"]', (r) => r.map((x) => x.dataset.k)); assert.ok(!(await ticked()).some((k) => ['ext:everyone', 'ext:controls', 'ext:picked'].includes(k)), 'topic boards do not join by themselves');
+    await page.click('#menuList .mi[data-k="ext:everyone"]'); assert.ok((await ticked()).includes('ext:everyone'), 'but you can tick one');
     assert.deepEqual(errors, []); await page.close();
     const fresh = await open(browser, { data: newLeader }); assert.equal((await section(fresh.page, X)).argoBench.grey, false, 'an untested new number one leaves the section as it was'); assert.deepEqual(fresh.errors, []); await fresh.page.close();
     const phone = await open(browser, { phone: true }); assert.match((await section(phone.page, X)).argoBench.desc, /: low, high$/, 'phones list the levels under the name'); assert.deepEqual(phone.errors, []);

@@ -45,7 +45,7 @@ async function check(browserType) {
       if(html)body=body.replace('  // ---------- boot ----------',hook+'\n  // ---------- boot ----------');
       return route.fulfill({contentType:html?'text/html':'text/javascript',body});
     });
-    await page.goto('https://frontier.test/index.html?noAutoUpdate&price=api&autoLight=harbor&autoDark=sounding');
+    await page.goto('https://frontier.test/index.html?noAutoUpdate&opts=1&price=api&autoLight=harbor&autoDark=sounding');
     assert.deepEqual(errors,[]);
     const theme=()=>page.locator('html').getAttribute('data-theme');
     assert.equal(await theme(),'harbor');

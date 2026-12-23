@@ -46,8 +46,8 @@ Interactive charts built from the [Artificial Analysis](https://artificialanalys
   changelog and its methodology page, which the deploy also reads for every evaluation's name, status ("Included … at
   15% weighting", "Removed … in v5.0") and description (`methodology` in the data). So when
   Artificial Analysis changes the index (v5.0 on 27 Oct 2026: 9 evaluations; FrontierCode 2.0, HLE-Diamond and
-  CritPt v2's hard subset in, GDPval-AA, SciCode, AA-LCR, HLE and CritPt out), the page's index description, "AA's N index
-  benchmarks", the weights in Your index and the in/out note on each benchmark follow on the next refresh.
+  CritPt v2's hard subset in, GDPval-AA, SciCode, AA-LCR, HLE and CritPt out), the page's index description, the
+  "AA's index" choice, its weights and the in/out note on each benchmark follow on the next refresh.
 - **Data check**: `scrape.mjs` stops before writing anything when the result looks broken (fewer than 20 current models
   with an index score, cost per task missing for most of them, or no index weights), so the deploy fails, GitHub emails
   the failure, and the last good deployment stays up instead of a quietly emptied one. It warns about an index
@@ -70,9 +70,9 @@ Interactive charts built from the [Artificial Analysis](https://artificialanalys
   [SimpleBench](https://simple-bench.com),
   [LMArena Text, WebDev, Vision and Search](https://lmarena.ai/leaderboard).
 - **Topic sections**: hand-picked benchmarks listed under the Intelligence Index. Each row says which of the top five models can be
-  compared at several effort levels (hover, or the line under the name on a phone, gives the levels). They stay listed under
-  "Active only", greyed while the leading model's generation has no result, and are graded but left out of the lab ranking and the
-  grade-based indexes (`role: 'specialist'` in `scoring.js`). A benchmark's own cost per task is offered on the other axis while
+  compared at several effort levels (hover, or the line under the name on a phone, gives the levels). They stay listed when
+  old benchmarks are hidden, greyed while the leading model's generation has no result, and are graded but left out of the lab ranking and the
+  grade-based averages (`role: 'specialist'` in `scoring.js`). A benchmark's own cost per task is offered on the other axis while
   that benchmark is charted. A source joins a section by naming it in `group` (`external.mjs`).
   - *Spreadsheets & data*: ATLAS-Finance-AA (from Artificial Analysis), [Argo-Bench](https://argo-bench.com),
     [Vals Excel Modeling](https://www.vals.ai/benchmarks/emb-v1-1), [SpreadsheetBench 2 Verified](https://spreadsheetbench.github.io/leaderboard/),
@@ -122,12 +122,15 @@ Interactive charts built from the [Artificial Analysis](https://artificialanalys
   `/` jumps to the model search (Esc leaves it).
 - **Spotlight** (Pinned): the models you've pinned (click a dot) stay at full strength and every other model, line and
   label dims. Saved with sets.
-- The **axis pickers stay in view** while the page scrolls (on phones, under the header).
+- **Always in view**: the axis pickers, and in the header your **saved set** with **Save** (over the chosen set) and **Sync**. A dot on either
+  button says it has something to do. The **…** button holds Save as, Delete, Export, Import and Send to phone.
+- **Options** (in the header) shows or hides everything else: the price and cost row, and the sections below. They start hidden; a
+  computer remembers your choice (`?opts=1` shows them).
 - **Grid** (normal / faint / off), **Axis text** (normal / faint) and **Glow** (a soft halo around dots and lines in each model's color).
-- **Options layout**: five sections (Frontier, Labels, Guides, Look, Index). Click a filter's name to fold it down to its
+- **Options layout**: four sections (Frontier, Labels, Guides, Look). Click a filter's name to fold it down to its
   current choice, and click that choice (or the name) to open it again; a section's name folds all its filters, and
   Alt-click folds or opens every one. Folds are remembered per device; Grid, Axis text, Glow and Shape start folded.
-  `?tb=b` shows the sections as cards instead. In the sidebar, **Saved sets**, **Efforts shown** and **Models** fold
+  `?tb=b` shows the sections as cards instead. In the sidebar, **Efforts shown** and **Models** fold
   from their headings, leaving a one-line summary.
 - **Full width** (the ⤢ button in the header, or `?wide=1`): the chart takes the whole window and the models list opens
   as a drawer from the **Models** button. Remembered per device.
@@ -167,22 +170,28 @@ Interactive charts built from the [Artificial Analysis](https://artificialanalys
   stop moving. Independent benchmarks use their source's date (its own "updated" field, the newest result, the last
   commit to its data on GitHub, or the data file's date). The lists sort newest first within each section by default;
   **Default order** switches back to the usual grouping (remembered per device).
-- **Active only** (on by default, in the pickers and Who leads what): lists only benchmarks still run on the current
-  frontier, i.e. with a result for today's top model on the Intelligence Index and at least 3 of the top 5 families
-  (a family released in the 14 days before the data counts as having every result, since it hasn't been run on most
-  yet: Gemini 4 Carbon topped the index on its first day).
-  Retired ones (AIME 2025, IFBench, GPQA Diamond once new models stopped getting it, WeirdML v2, …) are hidden, with a
-  "Show them" link at the end of the list that greys them in until the menu closes (it changes no setting); searching
-  still finds them, and the charted one stays listed. The hover card says which frontier models a benchmark is
-  missing. **Start from** fills that list from a grade (every benchmark, C or better, B or better, A only, or none).
-  **Choose** turns the list into a checklist of every benchmark: click a row to tick or untick it, or a section's box
-  to do the whole section (only the search matches while searching); press Done to chart again. A box is ticked
-  exactly when the benchmark will be listed, and ticking an inactive one keeps it listed under Active only. Your ticks
-  stay when you change the start (**Reset to start** in the summary removes them), and None opens Choose. Charting a
-  benchmark doesn't add it to the list. A new Artificial Analysis benchmark has no report card, so every start except
-  None takes it; with None it stays out until you tick it.
-- **Benchmark Grading v2** (under the effort chart) shows the raw score, caps and cited penalties, final grade, preset
-  eligibility, and evidence for each benchmark. Expand a grade for its six pillars: headroom and spread (25),
+- **The Y menu has two tabs**, and the pressed one is what Y shows. **One benchmark** charts whatever you click. **Average of my picks** is a
+  checklist: a tick means "counts in my average", and the chart follows every tick. What's in the average comes first; the rest is
+  grouped by topic, with each benchmark's grade. On the right, small dots stand for the dots on your chart, in their models' colours,
+  solid where that benchmark has a score ("all 9" when it has every one). A tick that leaves a model without enough scores says how
+  many dots it hides. **Undo** goes back one change at a time. **Start from** loads a ready-made choice: AA's own index or a grade (A only, B or better, C or
+  better). Those follow the data by themselves until you change a tick, which makes the list yours.
+- **Cost follows Y**: X shows what one task of the charted benchmark costs, or the average cost over your picks. The X button says
+  "matches Y". Artificial Analysis publishes a cost for each evaluation in its index, and some outside benchmarks publish their own; for
+  the rest X shows Artificial Analysis' overall cost per task and says so. Picking anything else for X keeps it there; **Cost of what's
+  on Y** (first in the X menu, or **Match Y** in the options) turns following back on. Saved sets keep the choice (`costAuto`); a
+  set saved before 22 Dec 2026 with the overall cost follows Y, and a link that names its axes is taken as written.
+- **Hide old / odd** (in the menus and Who leads what). *Old*, on by default: benchmarks no longer run on the current frontier, i.e.
+  without a result for today's top model on the Intelligence Index or for at least 3 of the top 5 families (a family released in the 14
+  days before the data counts as having every result, since it hasn't been run on most yet). *Odd*: a model outside the overall top
+  15 (by its best Intelligence Index) is in the benchmark's top three. Odd ones are always tagged. A set
+  saved with the switch on turns it on again; other sets leave it as it is. You can also hide a single benchmark from its details in the Benchmarks list. "Show them" at the end of a menu lists
+  everything until it closes, searching always finds everything, and what's in your average or on the chart is never hidden.
+- **Benchmarks** (under the effort chart) is one list with two views. *In your average* says how much each pick counts (equally, by
+  AA's weights, or set by hand) and what happens when a score is missing: how much of the average a model needs to be drawn (75% unless
+  you change it), and whether to estimate from the same model's other effort levels. *All* lists every benchmark by topic.
+  Each row says in plain words what the benchmark asks for and how far to trust it (`PLAIN` in `index.html`), with its grade.
+  Open a row for its six checks, limits and evidence: headroom and spread (25),
   exposure resistance (20), grading objectivity (20), lab independence (15), frontier and efforts (10),
   and sample size and currency (10). Grades use the data's scrape date. A starts at 80, B at 65, C at 50,
   and D at 35. An em dash marks unaudited benchmarks or boards with fewer than three measured model families.
@@ -212,33 +221,33 @@ Interactive charts built from the [Artificial Analysis](https://artificialanalys
   Outline, Gradient. The legend says how many models are in the zone.
 - **Shape: Diamond** turns the chart 45° (like dunksandthrees' EPM charts): better on both is straight up, the left
   corner is best on X, the right corner best on Y. Ticks and axis titles run along the two lower edges.
-- **By effort level** (under the chart) ranks the selected models by Your index, cost, tokens, time, or a chart axis.
+- **By effort level** (under the chart) ranks the selected models by your average, cost, tokens, time, or a chart axis.
   **Grouped** shows the spread across each model family's efforts. **Each effort** gives each variant its own row.
   Linear bars start at zero, signed metrics retain a visible zero line, and log position marks distinguish missing
   data from non-positive values.
-- **Your mix** lets you load a preset and adjust benchmark weights, or fit weights to a ranked lineup of model variants.
-  The fitter previews requested pair matches and overall ranks. Apply uses the same scoring as Preview, including
-  the measured-weight floor (75% by default) and optional estimates for missing efforts. Estimates never count
-  toward the floor. Weights use integer hundredths for scoring, saved sets, and mix links.
+- **Match my own ranking** (under the benchmarks) looks for the benchmarks and weights whose average comes closest to an order you give
+  it, and previews the result before you use it as your average. It scores exactly like the average does, including the share of
+  scores a model needs (75% by default) and optional estimates, which never count toward that share. Weights use integer hundredths for
+  scoring, saved sets and links (**Copy link** in the benchmarks list).
   The slider mapping and ranking-fit approach are adapted from [adamholter/priors](https://github.com/adamholter/priors)
   (MIT License).
-- **Your index** (in the options, and "Score from" under Subscription math): rebuilds the score and its cost per task
-  from only the benchmarks you trust: AA's index benchmarks as published (the default; 9 in v5.0), Grade A only, Grade B or
-  better, Grade C or better, Your mix, or everything the axis picker lists
-  (its Active only filter and the benchmarks you included with Start from and Choose). The score is a weighted average on 0–100 (percentages as they are, GDPval and Briefcase
-  Elo scaled the way AA scales GDPval, AA-Omniscience from −100…100, other Elo boards from lowest to highest; AA's weight
-  where it has one, 10% otherwise), and a model needs results covering 3/4 of the weight. Artificial Analysis publishes
+- **How the average is worked out**: on 0–100, percentages count as they are, GDPval and Briefcase
+  Elo are scaled the way AA scales GDPval, AA-Omniscience from −100…100, other Elo boards from lowest to highest. Your picks count
+  equally unless you set weights, and a benchmark you add later counts as much as the average one already in. Grade averages use AA's weight
+  where it has one, 10% otherwise. Artificial Analysis publishes
   what each index evaluation costs per task (kept in the data as `evals`, with the index weights as `indexWeights`;
-  tokens per task were in `evals` too until AA stopped sending them in November 2026), so **Cost per task (…)** averages those over the picked benchmarks it has costs for. Most benchmarks
-  outside the index are run at only one or two effort levels, so **fill gaps** (on by default) estimates a missing
-  result from the same model at the nearest effort level, scaled by their Intelligence Index, and draws those dots faded.
-  An index uses Terminal-Bench 4.1 in place of 4.0 (the same tasks) once more current models have it, and leaves out a
-  benchmark nobody has a score for; the **Adjusted** row above the chart says when either happens. An empty mix starts
-  from AA's own index.
-  The metrics **Your index** and **Cost per task (…)** go on either axis; Tasks per dollar, Index points per dollar,
+  tokens per task were in `evals` too until AA stopped sending them in November 2026), so **Cost per task (…)** averages those, and
+  the costs outside benchmarks publish, over the picks that have one, under the same rule as the scores (a model needs 75% of them unless you
+  change it). Outside costs count at API prices only: a plan's share of a token price doesn't fit other people's measurements. Most benchmarks
+  outside the index are run at only one or two effort levels, so a missing result can be estimated
+  from the same model at the nearest effort level, scaled by their Intelligence Index, and those dots are drawn faded.
+  Terminal-Bench 4.1 stands in for 4.0 (the same tasks) once more current models have it, and a
+  benchmark nobody has a score for is left out until scores come back; a line above the chart says when either happens.
+  The average and its cost go on either axis (`myIndex`, `myCost`); Tasks per dollar, Index points per dollar,
   Tasks a month on your plan and the subscription table all use them.
-- **Subscription price lens (`Price: API $ · Plan $ · % of week`)**: sits above the chart whenever `Cost per task` or
-  `Cost per task, your benchmarks` is on either axis. First visit opens on **Plan $** using Example entry plans
+  Older versions averaged "everything the axis picker lists". Such a list becomes your picks with the weights and dots it had (AA's
+  weights, 10% for benchmarks outside its index). An untouched one was every benchmark there is, so AA's index takes over.
+- **Subscription price lens (`Price: API $ · Plan $ · % of week`)**: sits above the chart (with the options) whenever a cost per task is on either axis. First visit opens on **Plan $** using Example entry plans
   (Claude Pro, ChatGPT Plus, Google AI Pro, SuperGrok) and the subscription catalog produced by `scripts/refresh-subscriptions.mjs`.
   The scheduled build reads seller terms, [Real API Pricing](https://github.com/Fei2411/real-api-pricing) and dated
   [Priors](https://mypriors.com) observations. Each run carries validated records forward from the previous Pages deployment.
@@ -269,7 +278,7 @@ Interactive charts built from the [Artificial Analysis](https://artificialanalys
 - **Good zone** styles: None (no area: only the zone's own guide lines, label and count; for Beats pinned, two lines from
   each pin toward the better edges), Tint, Hatch, Outline, Gradient; colour Theme, Grey, or Model (each pinned model's own
   colour for Beats pinned, the sweet spot's for Sweet spot).
-- **Saved sets**: models + efforts + axes + display options, stored in localStorage;
+- **Saved sets**: models, efforts, axes, your average and display options, stored in localStorage;
   export/import as JSON. Built-in presets included.
 - Effort filter chips (alt/⌘-click to solo one effort), table view, SVG/PNG export.
 - **Color**: **Lab** or **Effort** sets the identity color, and **X value**, **Y value** or **Both** can be toggled on
@@ -307,9 +316,14 @@ https://gist.github.com/cornishandy/a339af8bc76faf44020b123eed68f4f1 (its ID is 
 GitHub Pages can't store anything, so the gist is the shared copy every device reads from and saves to.
 
 - The page reads the gist once when it opens. After that nothing happens until you press **Sync**, which downloads
-  the other devices' changes and uploads this device's. A note beside it says when this device has unsynced changes.
+  the other devices' changes and uploads this device's. A dot on the button says when this device has unsynced changes; the note is in
+  the **…** menu, which opens by itself if saving fails.
 - Merging is per set: a set you changed on this device since its last sync keeps your version; everything else
-  (including sets deleted elsewhere) follows the gist.
+  (including sets deleted elsewhere) follows the gist. If a set changed in both places, or was deleted in one and changed in the other, Sync asks which one to
+  keep, however often the page was reloaded in between (`tests/sync-orders.cjs` tries every order). Tabs open in one browser share their saved sets at once. Models and
+  benchmarks a device's numbers don't know yet stay in the view and in the sets you save there, and show once they do.
+- When the set on show changed on another device, its new version appears here too. If your view has changes of its own they stay, marked
+  "(edited)", and **Save** asks before writing over the other version; **Go back to saved** in the **…** menu shows it instead.
 - Saving needs a GitHub token with only the `gist` permission (https://github.com/settings/tokens/new?scopes=gist),
   entered once per device; pressing Sync with unsynced changes asks for one. Reading needs no token.
 - **Send to phone** (shown once a device has a token) shares a link carrying that token, e.g. by AirDrop or a message

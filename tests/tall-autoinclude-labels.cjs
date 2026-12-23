@@ -22,7 +22,7 @@ async function scenario(browser, name, viewport, query, run) {
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/api\.github\.com|Failed to load resource/.test(m.text())) errors.push(`${name}: ${m.text()}`); });
-  await page.goto(origin + '?noAutoUpdate&' + query);
+  await page.goto(origin + '?noAutoUpdate&opts=1&' + query);
   await page.waitForFunction(() => window.__tall && document.querySelector('#chart circle[data-id]'));
   await run(page);
   assert.deepEqual(errors, [], 'No page or console errors');
@@ -51,7 +51,7 @@ const choose = (page, sel, v) => page.evaluate(([sel, v]) => { const s = documen
     // Ticking Also show adds a line above the chart: the chart makes room at once, the same as a fresh load
     await tick(p, 'autoBest', true); await p.waitForTimeout(300);
     const ticked = await chartBox(p);
-    await p.goto(origin + '?noAutoUpdate&shape=tall&tallRatio=2&autoBest=1'); await p.waitForFunction(() => document.querySelector('#chart circle[data-id]'));
+    await p.goto(origin + '?noAutoUpdate&opts=1&shape=tall&tallRatio=2&autoBest=1'); await p.waitForFunction(() => document.querySelector('#chart circle[data-id]'));
     assert.equal(ticked.h, (await chartBox(p)).h, 'Ticking Also show refits Tall like a fresh load');
   });
 
@@ -170,7 +170,7 @@ const choose = (page, sel, v) => page.evaluate(([sel, v]) => { const s = documen
     assert.equal(await p.evaluate(() => window.__tall.S.valueAsY), 'mix:p|v,d');
     assert.ok((await chartTexts()).some((t) => /\d+(?:\.\d+)?% \(\d+%?, −[\d.]+(?: pts)?\)/.test(t)), 'Swap flips to % (value, −diff)');
     // Persists across reload (strip query override so localStorage drives state)
-    await p.goto(origin, { waitUntil: 'domcontentloaded' });
+    await p.goto(origin + '?opts=1', { waitUntil: 'domcontentloaded' });
     await p.waitForFunction(() => document.querySelector('#chart circle[data-id]'));
     assert.equal(await p.evaluate(() => window.__tall.S.valueAsY), 'mix:p|v,d', 'Custom mix survives reload');
     assert.equal(await p.$eval('#valueAsY', (s) => s.value), 'custom');
@@ -247,7 +247,7 @@ const choose = (page, sel, v) => page.evaluate(([sel, v]) => { const s = documen
     const plans = await p.$$eval(`${A} option`, (o) => o.map((x) => x.value).filter((v) => v !== 'median'));
     assert.ok(plans.length >= 2, 'Anthropic has plans to pick');
     await choose(p, A, plans[0]); const first = await opus();
-    p.once('dialog', (d) => d.accept('plan check')); await p.click('#setSave'); await p.waitForTimeout(200);
+    p.once('dialog', (d) => d.accept('plan check')); await p.click('#setMore'); await p.click('#setSave'); await p.waitForTimeout(200);
     await choose(p, A, plans[1]); assert.notEqual(await opus(), undefined);
     await choose(p, '#setSelect', 'plan check'); await p.waitForTimeout(300);
     assert.equal(await p.$eval(A, (s) => s.value), plans[0], 'Loading the set brings back its plan');

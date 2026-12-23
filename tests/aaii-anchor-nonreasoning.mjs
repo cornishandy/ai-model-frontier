@@ -8,7 +8,7 @@ const origin = process.env.FRONTIER_URL;
 
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
-const hook = `window.__aaii = {S,ALL,METRICS,DATA,BY_ID,applyBasis,render,snapshot,applySet,openMenu,closeMenu,valFmt,EFFORTS,superseded,pickerLists,get points(){return lastPoints},get anchors(){return lastAnchors}};`;
+const hook = `window.__aaii = {S,ALL,METRICS,DATA,BY_ID,applyBasis,render,snapshot,applySet,openMenu,closeMenu,valFmt,EFFORTS,superseded,get points(){return lastPoints},get anchors(){return lastAnchors}};`;
 await context.route('https://api.github.com/gists/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"files":{}}' }));
 await context.route('**/index.html*', async (r) => {
   const response = await r.fetch();
@@ -142,20 +142,10 @@ const report = await page.evaluate(() => {
   out.diamondHidden = document.querySelector('#ladderAtWrap').hidden;
   applySet(saved);
 
-  // Choose-mode composite
-  S.basis = 'listed';
-  applyBasis();
+  // The index itself is never something to tick
   openMenu('y', document.querySelector('#ySel'));
-  document.querySelector('#benchEdit').click();
-  const before = S.benchPick.on.includes('intelligence');
-  const row = document.querySelector('#menuList .mi.composite');
-  row?.click();
-  out.composite = {
-    hadCheckbox: !!document.querySelector('#menuList .mi.composite .mi-box'),
-    before, after: S.benchPick.on.includes('intelligence') || S.benchPick.off.includes('intelligence'),
-    on: S.benchPick.on.includes('intelligence'),
-    off: S.benchPick.off.includes('intelligence'),
-  };
+  document.querySelector('#menuTabs [data-v="avg"]').click();
+  out.composite = { offered: !!document.querySelector('#menuList .mi[data-k="intelligence"]') };
   closeMenu();
   return out;
 });

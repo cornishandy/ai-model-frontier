@@ -38,7 +38,7 @@ async function scenario(browser, name, options) {
   const readState = () => page.evaluate(() => JSON.parse(localStorage.getItem('aa-charts:state:v2')));
   const scrollTo = selector => page.locator(selector).evaluate(el => el.scrollIntoView({ block: 'start' }));
   const noOverflow = async () => {
-    const overflow = await page.evaluate(() => ['html', 'main', '#rowsCard', '#mixCard', '#gradeCard', '.gtable'].flatMap(selector => {
+    const overflow = await page.evaluate(() => ['html', 'main', '#rowsCard', '#benchCard', '#fitCard', '#benchRows'].flatMap(selector => {
       const el = document.querySelector(selector);
       return el.clientWidth && el.scrollWidth > el.clientWidth + 1 ? [[selector, el.clientWidth, el.scrollWidth]] : [];
     }));
@@ -63,7 +63,7 @@ async function scenario(browser, name, options) {
     assert.ok(pills.length > 0);
     for (const { text, justify, height, offset } of pills) {
       assert.equal(justify, 'center', text);
-      assert.ok(height >= 44 && Math.abs(offset) <= 2, `${text}: ${height}px high, label offset ${offset}px`);
+      assert.ok(height >= (options.hasTouch ? 44 : 20) && Math.abs(offset) <= 2, `${text}: ${height}px high, label offset ${offset}px`); // room for a finger where there is one
     }
     assert.ok(await page.locator('#groupedLegend').isVisible());
     assert.ok(await page.locator('.gfill').count() > 1);
@@ -108,51 +108,53 @@ async function scenario(browser, name, options) {
     assert.ok(Math.abs((log.x[2] - log.x[1]) - (log.x[1] - log.x[0])) < 1e-8);
     assert.ok(log.labels.includes('missing') && log.labels.includes('≤0 (cannot plot on log)'));
 
-    await click('#editMix');
-    assert.ok(await page.locator('#mixCard').getAttribute('open') !== null);
-    assert.match(await page.locator('#mixGrade option[value=B]').textContent(), /^19 B or better$/);
-    assert.equal(await page.locator('#mixPreset option[value=""]').textContent(), 'Load preset…');
-    await page.locator('#mixPreset').selectOption('B');
-    assert.equal(await page.locator('#mixCard').getAttribute('data-basis'), 'B');
+    // "Change benchmarks" opens the tick list in the Y menu; a ready-made choice shows in the Benchmarks card
+    const touch = !!options.hasTouch;
+    await click('#rowsCard [data-pick]');
+    assert.equal(await page.locator('#menuTabs [data-v=avg]').getAttribute('aria-pressed'), 'true');
+    assert.match(await page.locator('#avgFrom option[value=B]').textContent(), /^Grade B or better \(19\)(, draws \d+ of \d+)?$/);
+    await page.locator('#avgFrom').selectOption('B');
+    await click('#avgDone');
     const presetState = await readState();
     assert.equal(presetState.basis, 'B');
-    const sliders = page.locator('#mixSliders input[type=range]');
-    const slider = sliders.first();
-    const sliderKey = await slider.getAttribute('data-weight');
-    const nextKey = await sliders.nth(1).getAttribute('data-weight');
-    const remove = page.locator(`#mixSliders .mix-remove[data-remove="${sliderKey}"]`);
-    const target = await remove.boundingBox();
-    assert.ok(target.width >= 44 && target.height >= 44);
-    assert.match(await remove.getAttribute('aria-label'), /^Remove .+$/);
+    assert.equal(presetState.y, 'myIndex');
+    await click('#benchCard > summary');
+    await page.waitForSelector('#benchRows .bench[data-bench]');
+    assert.equal(await page.locator('#benchRows .bench[data-bench]').count(), 19);
     await noOverflow();
-    await remove.click();
-    assert.equal(await page.locator(`#mixSliders [data-bench="${sliderKey}"]`).count(), 0);
-    const expectedWeights = { ...presetState.customWeights };
-    delete expectedWeights[sliderKey];
-    const removedState = await page.evaluate(() => ({ basis: __mixTest.S.basis, weights: __mixTest.S.customWeights }));
-    assert.deepEqual(removedState, { basis: 'custom', weights: expectedWeights });
-    assert.equal(await page.evaluate(() => document.activeElement.dataset.weight), nextKey);
+    // unticking one makes the rest yours, each counting the same; Undo brings the ready-made choice back
+    const box = page.locator('#benchRows [data-tick]').first();
+    const dropped = await box.getAttribute('data-tick');
+    if (touch) assert.ok((await page.locator('#benchRows .bench-tick').first().boundingBox()).height >= 34);
+    await box.click();
+    assert.equal(await page.locator(`#benchRows [data-bench="${dropped}"]`).count(), 0);
+    const own = await page.evaluate(() => ({ basis: __mixTest.S.basis, weights: __mixTest.S.customWeights }));
+    assert.equal(own.basis, 'custom');
+    assert.equal(Object.keys(own.weights).length, 18);
+    assert.deepEqual([...new Set(Object.values(own.weights))], [1]);
     await click('#mixUndo');
-    assert.equal(await remove.count(), 1);
+    assert.equal(await page.locator(`#benchRows [data-bench="${dropped}"]`).count(), 1);
     assert.deepEqual(await readState(), presetState);
-
-    assert.ok((await slider.boundingBox()).height >= 44);
-    await slider.fill('78');
+    // weights by hand: every share is a whole percent and they add up
+    await click('#weightSeg [data-v=own]');
+    const slider = page.locator('#benchRows input[data-weight]').first();
+    await slider.fill('90');
     assert.equal((await readState()).basis, 'custom');
-    assert.equal((await readState()).customWeights[sliderKey], 2.43);
+    const shares = await page.locator('#benchRows .bench-count b').allTextContents();
+    assert.equal(shares.reduce((sum, text) => sum + parseInt(text, 10), 0), 100);
+    assert.equal(await slider.getAttribute('aria-valuetext'), shares[0]);
     await click('#mixUndo');
     assert.equal((await readState()).basis, 'B');
-    const badge = page.locator('#mixSliders .pdetail summary').first();
-    assert.ok((await badge.boundingBox()).height >= 44);
-    await badge.click();
-    assert.equal(await page.locator('#mixSliders .pdetail[open] .pbar span').count(), 6);
-    assert.equal((await page.locator('#mixSliders .pdetail[open] .pmeta').innerText()).match(/Raw /g).length, 1);
+    const why = page.locator('#benchRows .bench-why').first();
+    await why.locator('summary').click();
+    assert.equal(await why.locator('.checks li').count(), 6);
 
+    await click('#fitCard > summary');
     const lineup = page.locator('#fitLineup > li strong');
     const before = await lineup.allTextContents();
     const down = page.locator('#fitLineup [data-move="1"]').first();
     const button = await down.boundingBox();
-    assert.ok(button.width >= 44 && button.height >= 44);
+    assert.ok(button.width >= (touch ? 44 : 30) && button.height >= (touch ? 44 : 20));
     await down.click();
     const moved = await lineup.allTextContents();
     assert.deepEqual(moved.slice(0, 2), before.slice(0, 2).reverse());
@@ -171,9 +173,9 @@ async function scenario(browser, name, options) {
     assert.equal(await input('#fitCover'), '0.75');
     assert.equal(await input('#fitMax'), '6');
     await click('#fitRun');
-    await page.waitForFunction(() => /\d+\/\d+ requested pairs matched/.test(document.querySelector('#fitStatus').textContent));
+    await page.waitForFunction(() => /^\d+ of \d+ pairs in your order, using \d+ of \d+ benchmarks\.$/.test(document.querySelector('#fitStatus').textContent));
     await page.waitForFunction(() => !document.querySelector('#fitApply').disabled);
-    assert.match(await page.locator('#fitResults').innerText(), /overall #\d+ \(\d+\.\d\)/);
+    assert.match(await page.locator('#fitResults').innerText(), /comes out #\d+ \(\d+\.\d\)/);
     const results = await page.locator('#fitResults li').allTextContents();
     const previewLabels = await lineup.allTextContents();
     await click('#fitApply');
@@ -185,48 +187,44 @@ async function scenario(browser, name, options) {
       });
     }, previewLabels);
     for (const [i, row] of results.entries()) {
-      const score = row.match(/overall #\d+ \(\d+\.\d\)/)?.[0].split('(')[1].slice(0, -1);
+      const score = row.match(/comes out #\d+ \(\d+\.\d\)/)?.[0].split('(')[1].slice(0, -1);
       assert.equal(applied[i] ?? null, score ?? null);
     }
     const after = await readState();
     assert.equal(after.basis, 'custom');
     assert.ok(Object.keys(after.customWeights).length > 0 && Object.keys(after.customWeights).length <= 6);
-    assert.match(await page.locator('#rowSubtitle').textContent(), /Ranked by your mix · \d+ benchmarks? · data as of/);
+    assert.match(await page.locator('#rowSubtitle').textContent(), /Ranked by your average · \d+ benchmarks? · data as of/);
     const scores = await page.evaluate(() => __mixTest.rankedScores());
     if (process.env.AIMF_SHOTS) {
-      await scrollTo('#mixCard');
+      await scrollTo('#benchCard');
       await page.screenshot({ path: path.join(process.env.AIMF_SHOTS, `grading-${name}-mix.png`) });
     }
 
-    await click('#gradeCard > summary');
-    const tableHard = page.locator('#gradeRows [data-bench=critptHard]');
-    const chip = await tableHard.locator('.ii-tag').boundingBox();
-    const title = await tableHard.locator('.col-head strong').boundingBox();
-    if (options.viewport.width === 390) assert.ok(chip.y >= title.y + title.height);
-    const grade = tableHard.locator('.pdetail summary');
-    assert.ok((await grade.boundingBox()).height >= 44);
-    await grade.click();
-    assert.equal(await tableHard.locator('.pbar span').count(), 6);
-    assert.doesNotMatch(await tableHard.locator('.pmeta').innerText(), /Raw /);
-    assert.match(await tableHard.locator('.preason').innerText(), /Raw .+ → Final .+ · Excluded \(subcomponent/);
-    const tableText = await page.locator('#gradeCard').innerText();
-    assert.match(tableText, /MKA Climb WSR/);
-    assert.match(tableText, /VIALS Score/);
-    const rawKeys = await page.locator('#gradeRows > tr').evaluateAll(els => els.map(el => el.dataset.bench));
-    assert.equal(rawKeys.length, 67 + 10); // the general benchmarks, plus the hand-picked ones
-    const visible = tableText + await page.locator('#mixCard').innerText();
+    // every benchmark, in plain words
+    await click('#benchView [data-v=all]');
+    const hard = page.locator('#benchRows [data-bench=critptHard]');
+    await hard.locator('.bench-why summary').click();
+    assert.equal(await hard.locator('.checks li').count(), 6);
+    assert.match(await hard.locator('.bench-why').innerText(), /Graded [A-F], \d+ of 100, on six checks:/);
+    assert.match(await hard.locator('.bench-why').innerText(), /The ready-made grade averages leave it out: it’s part of another benchmark/);
+    const rawKeys = await page.locator('#benchRows .bench[data-bench]').evaluateAll(els => els.map(el => el.dataset.bench));
+    assert.equal(rawKeys.length, 67 + 10 - 3); // the general benchmarks and the hand-picked ones, without AA's index and the two parts of AA-Omniscience
+    assert.equal(new Set(rawKeys).size, rawKeys.length);
+    const visible = await page.locator('#benchCard').innerText();
+    assert.match(visible, /MKA Climb WSR/);
+    assert.match(visible, /VIALS Score/);
     for (const key of rawKeys) {
       if (key.startsWith('ext:') || /[a-z][A-Z]/.test(key)) assert.ok(!visible.includes(key), `Leaked benchmark key ${key}`);
     }
-    assert.doesNotMatch(visible, /Mka Climb Wsr|Vials Score|single-llm-judge|0\.0–-0\.0/);
+    assert.doesNotMatch(visible, /Mka Climb Wsr|Vials Score|single-llm-judge|0\.0–-0\.0|Raw \d|undefined/);
     await noOverflow();
     if (process.env.AIMF_SHOTS) {
-      await scrollTo('#gradeCard');
+      await scrollTo('#benchCard');
       await page.screenshot({ path: path.join(process.env.AIMF_SHOTS, `grading-${name}-table.png`) });
     }
 
     await page.reload();
-    assert.equal(await page.locator('#mixCard').getAttribute('data-basis'), 'custom');
+    assert.equal(await page.evaluate(() => __mixTest.S.basis), 'custom');
     assert.deepEqual(await page.evaluate(() => __mixTest.rankedScores()), scores);
     const roundtrip = await page.evaluate(() => {
       const snap = __mixTest.snapshot();
@@ -250,18 +248,9 @@ async function scenario(browser, name, options) {
     assert.deepEqual(await page.evaluate(() => __mixTest.S.customWeights), after.customWeights);
     assert.deepEqual(await page.evaluate(() => __mixTest.rankedScores()), scores);
 
-    await page.goto(origin + '/index.html?' + new URLSearchParams({ noAutoUpdate: '', basis: 'custom', mix: sliderKey + ':1' }));
-    await click('#editMix');
-    await slider.fill('0');
-    await remove.click();
-    assert.equal(await remove.count(), 0);
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'mixAdd');
-    await click('#mixUndo');
-    assert.equal(await remove.count(), 1);
-    assert.equal(await slider.inputValue(), '0');
     assert.deepEqual(errors, []);
     assert.deepEqual(requestLog.filter(host => host === 'artificialanalysis.ai'), []);
-    console.log(`PASS ${name}: chart scales and pill centering, preset and removal/Undo, lineup, fitter/apply/reload, grades, URL and no overflow or errors`);
+    console.log(`PASS ${name}: chart scales and pill centering, ready-made choice, unticking and Undo, weights, lineup, match/apply/reload, plain grades, URL and no overflow or errors`);
   } finally { await context.close(); }
 }
 

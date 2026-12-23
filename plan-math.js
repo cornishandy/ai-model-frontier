@@ -206,7 +206,7 @@
   }
 
   function isPriceEligibleAxis(metricKey) {
-    return PRICE_ELIGIBLE_METRICS.has(metricKey);
+    return PRICE_ELIGIBLE_METRICS.has(metricKey) || /^costOf_/.test(metricKey); // costOf_: one benchmark's own cost per task
   }
 
   function getAllowanceTable(catalog, rawSource = 'auto') {
@@ -805,7 +805,7 @@
     };
   }
 
-  // Exact typed projection schema covering all 62 host snapshot() keys + public `price` = 63 keys.
+  // Exact typed projection schema covering every host snapshot() key and the public `price`.
   const SNAPSHOT_SCHEMA = {
     selected:          { scope: 'public', type: 'idArray' },
     efforts:           { scope: 'public', type: 'effortArray' },
@@ -839,6 +839,9 @@
     basisFill:         { scope: 'public', type: 'boolean' },
     customWeights:     { scope: 'public', type: 'weightMap', min: 0, max: 100 },
     customCover:       { scope: 'public', type: 'number', min: 0, max: 1 },
+    costAuto:          { scope: 'public', type: 'boolean' },
+    hideOdd:           { scope: 'public', type: 'boolean' },
+    hiddenBench:       { scope: 'public', type: 'metricKeyArray' },
     rowLayout:         { scope: 'public', type: 'enum', values: ['grouped', 'bars'] },
     rowMetric:         { scope: 'public', type: 'metricKeyOrAxis' },
     rowScale:          { scope: 'public', type: 'enum', values: ['linear', 'log'] },
@@ -952,6 +955,9 @@
               out[k] = v;
             }
           }
+          break;
+        case 'metricKeyArray':
+          if (Array.isArray(v)) out[k] = [...new Set(v.filter(x => typeof x === 'string' && /^(?:[a-zA-Z0-9_]+|ext:[a-zA-Z0-9_-]+)$/.test(x)))];
           break;
         case 'idArray':
           if (Array.isArray(v)) {

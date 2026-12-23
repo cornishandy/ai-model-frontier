@@ -320,7 +320,7 @@ async function runAt01(chromium, webkit, baseUrl) {
         use: 1, fableCap: 'shared', estimate: true,
       }));
     });
-    const url = `${baseUrl}/index.html?noAutoUpdate=1`;
+    const url = `${baseUrl}/index.html?noAutoUpdate=1&opts=1`;
     await Promise.all([p1.goto(url, { waitUntil: 'networkidle' }), p2.goto(url, { waitUntil: 'networkidle' })]);
     assert.equal(await selectReplay15(p1, true), 15);
     assert.equal(await selectReplay15(p2, true), 15);
@@ -430,7 +430,7 @@ async function runAt01(chromium, webkit, baseUrl) {
     // Pinned model Y-value tag at 320px & 390px must not clip left edge
     for (const pw of [320, 390]) {
       await p1.setViewportSize({ width: pw, height: pw === 320 ? 640 : 844 });
-      await p1.goto(`${baseUrl}/index.html?noAutoUpdate=1&pin=claude-opus-5-5:xhigh`, { waitUntil: 'networkidle' });
+      await p1.goto(`${baseUrl}/index.html?noAutoUpdate=1&opts=1&pin=claude-opus-5-5:xhigh`, { waitUntil: 'networkidle' });
       const pinDom = await independentDomAudit(p1, '#chart');
       assert.equal(pinDom.clipped.length, 0, `Pinned model clipped text at ${pw}px on Plan $: ${JSON.stringify(pinDom.clipped)}`);
     }
@@ -500,7 +500,7 @@ async function runAt01(chromium, webkit, baseUrl) {
     assert.equal(afterEsc.activeId, 'plansBtn', 'Escape must restore focus to #plansBtn');
 
     // ?price=pct&xRel=sweet formats sweet spot as % (NOT $!), AND #chartDesc has no "at list prices"
-    await pFirst.goto(`${baseUrl}/index.html?noAutoUpdate=1&price=pct&xRel=sweet`, { waitUntil: 'networkidle' });
+    await pFirst.goto(`${baseUrl}/index.html?noAutoUpdate=1&opts=1&price=pct&xRel=sweet`, { waitUntil: 'networkidle' });
     const pctSweet = await pFirst.evaluate(() => {
       // Pick single Anthropic pool so % of week frontier & sweet spot are comparable
       const anth = window.AA_DATA.models.filter(m => m.creatorSlug === 'anthropic' && m.family === 'claude-opus-5-5' && m.costPerTask > 0 && m.intelligence != null).map(m => m.id);
@@ -545,7 +545,7 @@ async function runAt01(chromium, webkit, baseUrl) {
     assert.equal(pctFull.legendHasFrontier, false, 'Legend must not advertise suppressed frontier');
 
     // Dual-cost-axis tooltip (x=costPerTask & y=myCost): distinct per-axis values in tooltip!
-    await pFirst.goto(`${baseUrl}/index.html?noAutoUpdate=1&x=costPerTask&y=myCost&basis=B&price=plan`, { waitUntil: 'networkidle' });
+    await pFirst.goto(`${baseUrl}/index.html?noAutoUpdate=1&opts=1&x=costPerTask&y=myCost&basis=B&price=plan`, { waitUntil: 'networkidle' });
     const dualTip = await pFirst.evaluate(() => {
       const pts = window.__AIMF_TEST.getPoints();
       const target = pts.find(p => Math.abs(p.rawX - p.rawY) > 1e-4) || pts[0];
@@ -556,7 +556,7 @@ async function runAt01(chromium, webkit, baseUrl) {
       return { target, rows };
     });
     const rTask = dualTip.rows.find(([k]) => k === 'Plan $ per task');
-    const rMy = dualTip.rows.find(([k]) => k === 'Plan $ per task, your benchmarks');
+    const rMy = dualTip.rows.find(([k]) => k === 'Plan $ per task, your picks');
     assert.ok(rTask && rMy, `Expected both cost rows in dual-cost tooltip, got ${JSON.stringify(dualTip.rows)}`);
     if (Math.abs(dualTip.target.rawX - dualTip.target.rawY) > 0.002) {
       assert.notEqual(rTask[1], rMy[1], `Dual-cost tooltip reused X value for Y: ${rTask[1]} vs ${rMy[1]}`);
@@ -564,7 +564,7 @@ async function runAt01(chromium, webkit, baseUrl) {
 
     // $0 fee on log scale explains $0.00 clearly & splits mixed non-zero missing models separately (no skip!);
     // API $ negative/zero benchmark scores on log scale must NEVER print "$0.00" or "$0 plans"!
-    await pFirst.goto(`${baseUrl}/index.html?noAutoUpdate=1&xScale=log&price=plan`, { waitUntil: 'networkidle' });
+    await pFirst.goto(`${baseUrl}/index.html?noAutoUpdate=1&opts=1&xScale=log&price=plan`, { waitUntil: 'networkidle' });
     const zeroLogNote = await pFirst.evaluate(() => {
       const prof = window.__AIMF_TEST.getProfile();
       prof.plans.anthropic.fee = 0;
@@ -593,7 +593,7 @@ async function runAt01(chromium, webkit, baseUrl) {
       }
       await route.fulfill({ response, body });
     });
-    await pMix.goto(`${baseUrl}/index.html?noAutoUpdate=1&xScale=log&price=plan`, { waitUntil: 'networkidle' });
+    await pMix.goto(`${baseUrl}/index.html?noAutoUpdate=1&opts=1&xScale=log&price=plan`, { waitUntil: 'networkidle' });
     const mixedLogNote = await pMix.evaluate(() => {
       const prof = window.__AIMF_TEST.getProfile();
       prof.plans.anthropic.fee = 0;
@@ -619,8 +619,8 @@ async function runAt01(chromium, webkit, baseUrl) {
 
     // Non-vacuous fresh-page regression: API $ AND Plan $ log Y on AA-Omniscience (negative scores) must show non-empty note naming negative models and NEVER "$0.00" or "$0 plans"!
     for (const [tag, qs] of [
-      ['API log Omniscience', 'noAutoUpdate=1&price=api&x=intelligence&y=omniscience&yScale=log'],
-      ['Plan $ log Omniscience', 'noAutoUpdate=1&price=plan&x=costPerTask&y=omniscience&yScale=log'],
+      ['API log Omniscience', 'noAutoUpdate=1&opts=1&price=api&x=intelligence&y=omniscience&yScale=log'],
+      ['Plan $ log Omniscience', 'noAutoUpdate=1&opts=1&price=plan&x=costPerTask&y=omniscience&yScale=log'],
     ]) {
       const pOmni = await bChrom.newPage({ viewport: { width: 1280, height: 860 } });
       await attachTestRoutes(pOmni);
@@ -829,6 +829,7 @@ async function runAt01(chromium, webkit, baseUrl) {
       await mp.goto(url, { waitUntil: 'networkidle' });
       assert.equal(await selectReplay15(mp, true), 15);
 
+      await mp.tap('#toggleOpts'); // phones keep the price row with the options
       await mp.tap('#plansBtn');
       await mp.waitForSelector('#plansPop.open');
       // Full-cycle modal Tab & Shift+Tab trap check in BOTH Chromium AND WebKit (must NEVER drop to BODY!)
@@ -1007,13 +1008,13 @@ async function runAt03(chromium, baseUrl) {
       const body = baseHtml.replace('  // ---------- boot ----------', 'window.__BASE_DERIVED = () => ALL.filter(m => m.planCost != null || m.planTasks != null).map(m => [m.id, m.planCost, m.planTasks]);\n  // ---------- boot ----------');
       await route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body });
     });
-    await pBase.goto(`${baseUrl}/index.html?noAutoUpdate=1&x=planCost`, { waitUntil: 'networkidle' });
+    await pBase.goto(`${baseUrl}/index.html?noAutoUpdate=1&opts=1&x=planCost`, { waitUntil: 'networkidle' });
     const baseDerived = await pBase.evaluate(() => window.__BASE_DERIVED());
     await pBase.close();
 
     const pCur = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     await attachTestRoutes(pCur);
-    await pCur.goto(`${baseUrl}/index.html?noAutoUpdate=1&x=planCost`, { waitUntil: 'networkidle' });
+    await pCur.goto(`${baseUrl}/index.html?noAutoUpdate=1&opts=1&x=planCost`, { waitUntil: 'networkidle' });
     const curDerived = await pCur.evaluate(() => window.__AIMF_TEST.getLegacyDerived());
     assert.ok(baseDerived.length > 20, 'Expected >20 legacy derived models');
     assert.deepEqual(curDerived, baseDerived, 'Legacy planCost/planTasks numbers diverged from origin/main');
@@ -1026,7 +1027,7 @@ async function runAt03(chromium, baseUrl) {
       await p.addInitScript(() => {
         localStorage.setItem('aa-charts:state:v2', JSON.stringify({ planPrice: 200, subPlans: { anthropic: 'Claude Max 20x' } }));
       });
-      await p.goto(`${baseUrl}/index.html?noAutoUpdate=1&${param}=${metric}`, { waitUntil: 'networkidle' });
+      await p.goto(`${baseUrl}/index.html?noAutoUpdate=1&opts=1&${param}=${metric}`, { waitUntil: 'networkidle' });
       const st = await p.evaluate(() => ({
         state: window.__AIMF_TEST.getState(),
         pressedCount: document.querySelectorAll('#priceSeg button[aria-pressed="true"]').length,
@@ -1061,7 +1062,7 @@ async function runAt03(chromium, baseUrl) {
     // 2. Explicit ?price=plan&x=planCost + Tasks empty state + non-collapsing axis switch notice
     const pComb = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     await attachTestRoutes(pComb);
-    await pComb.goto(`${baseUrl}/index.html?noAutoUpdate=1&price=plan&x=planCost`, { waitUntil: 'networkidle' });
+    await pComb.goto(`${baseUrl}/index.html?noAutoUpdate=1&opts=1&price=plan&x=planCost`, { waitUntil: 'networkidle' });
     const combInit = await pComb.evaluate(() => ({
       state: window.__AIMF_TEST.getState(),
       pressedCount: document.querySelectorAll('#priceSeg button[aria-pressed="true"]').length,
@@ -1079,7 +1080,7 @@ async function runAt03(chromium, baseUrl) {
     assert.equal(legEmpty.wrapHidden, true);
     assert.match(legEmpty.emptyText, /Switch to Plan \$ or % of week/);
 
-    await pComb.goto(`${baseUrl}/index.html?noAutoUpdate=1&x=planTasks&y=costPerTask`, { waitUntil: 'networkidle' });
+    await pComb.goto(`${baseUrl}/index.html?noAutoUpdate=1&opts=1&x=planTasks&y=costPerTask`, { waitUntil: 'networkidle' });
     await pComb.click('#priceSeg button[data-price="plan"]');
     const afterSw = await pComb.evaluate(() => ({
       state: window.__AIMF_TEST.getState(),
@@ -1120,7 +1121,7 @@ async function runAt03(chromium, baseUrl) {
         'Legacy Sub Set': { x: 'planCost', y: 'intelligence', price: 'api', xScale: 'log', yScale: 'linear' },
       }));
     });
-    await pSync.goto(`${baseUrl}/index.html?noAutoUpdate=1`, { waitUntil: 'networkidle' });
+    await pSync.goto(`${baseUrl}/index.html?noAutoUpdate=1&opts=1`, { waitUntil: 'networkidle' });
     await pSync.click('#syncBtn');
     await pSync.waitForFunction(() => document.getElementById('syncStatus').textContent.includes('Saved sets match GitHub'));
     assert.equal(patches.length, 1, 'Expected one Gist PATCH');
@@ -1168,8 +1169,9 @@ async function runAt03(chromium, baseUrl) {
         [n1001]: { x: 'costPerTask', y: 'intelligence', price: 'api', subPlans: { anthropic: 'SECRET_1001' } },
       }));
     }, name1001);
-    await pFail.goto(`${baseUrl}/index.html?noAutoUpdate=1`, { waitUntil: 'networkidle' });
+    await pFail.goto(`${baseUrl}/index.html?noAutoUpdate=1&opts=1`, { waitUntil: 'networkidle' });
     assert.equal(await pFail.evaluate(() => typeof window.PlanMath), 'undefined', 'plan-math.js should be unavailable in this test');
+    await pFail.click('#setMore');
     const [expDl] = await Promise.all([pFail.waitForEvent('download'), pFail.click('#setExport')]);
     const exportedJson = fs.readFileSync(await expDl.path(), 'utf8');
     const exportedObj = JSON.parse(exportedJson);
@@ -1211,7 +1213,7 @@ async function runAt03(chromium, baseUrl) {
     // Legacy X/Y downloads when plan-math.js fails to load must remain isolated from personal fee (4321.77) and keep exact Decision 6 disclosures!
     for (const [param, metric] of [['x', 'planCost'], ['x', 'planTasks'], ['y', 'planCost'], ['y', 'planTasks']]) {
       const pLegDef = await failCtx.newPage();
-      await pLegDef.goto(`${baseUrl}/index.html?noAutoUpdate=1&${param}=${metric}`, { waitUntil: 'networkidle' });
+      await pLegDef.goto(`${baseUrl}/index.html?noAutoUpdate=1&opts=1&${param}=${metric}`, { waitUntil: 'networkidle' });
       const [dlDef] = await Promise.all([pLegDef.waitForEvent('download'), pLegDef.click('#downloadSvg')]);
       const svgDef = fs.readFileSync(await dlDef.path(), 'utf8');
       await pLegDef.close();
@@ -1220,7 +1222,7 @@ async function runAt03(chromium, baseUrl) {
       await pLegPriv.addInitScript(() => {
         localStorage.setItem('aa-charts:state:v2', JSON.stringify({ planPrice: 4321.77, subPlans: { anthropic: 'Claude Max 20x' } }));
       });
-      await pLegPriv.goto(`${baseUrl}/index.html?noAutoUpdate=1&${param}=${metric}`, { waitUntil: 'networkidle' });
+      await pLegPriv.goto(`${baseUrl}/index.html?noAutoUpdate=1&opts=1&${param}=${metric}`, { waitUntil: 'networkidle' });
       const [dlPriv] = await Promise.all([pLegPriv.waitForEvent('download'), pLegPriv.click('#downloadSvg')]);
       const svgPriv = fs.readFileSync(await dlPriv.path(), 'utf8');
       await pLegPriv.close();
@@ -1320,8 +1322,8 @@ async function runAt04(chromium, webkit) {
       return info;
     };
 
-    const siteUrl = `${url}/index.html?noAutoUpdate=1`;
-    const fileUrl = `file://${standalonePath}?noAutoUpdate=1`;
+    const siteUrl = `${url}/index.html?noAutoUpdate=1&opts=1`;
+    const fileUrl = `file://${standalonePath}?noAutoUpdate=1&opts=1`;
 
     const chromSite = await inspectTarget(bChrom, siteUrl, 'Chromium _site');
     const chromStandalone = await inspectTarget(bChrom, fileUrl, 'Chromium standalone');

@@ -25,7 +25,7 @@ async function scenario(browser, name, options, query, state, run) {
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`); });
-  await page.goto(origin + query + (query.includes('?') ? '&' : '?') + 'noAutoUpdate');
+  await page.goto(origin + query + (query.includes('?') ? '&' : '?') + 'noAutoUpdate&opts=1');
   await page.waitForFunction(() => window.__bundleC?.geom || document.querySelector('#chart').textContent.includes('Select models'));
   await run(page);
   assert.deepEqual(errors, [], 'No page or console errors');
@@ -297,7 +297,7 @@ async function round2(c,w,desktop) {
     await p.locator('#xRel').selectOption('median');await p.locator('#yRel').selectOption('best');
     await p.reload();await p.waitForFunction(()=>window.__bundleC?.geom);
     assert.equal(await p.locator('#xRel').inputValue(),'median');assert.equal(await p.locator('#yRel').inputValue(),'best');
-    p.once('dialog',d=>d.accept('Bundle C round trip'));await p.locator('#setSave').click();
+    p.once('dialog',d=>d.accept('Bundle C round trip'));await p.locator('#setMore').click();await p.locator('#setSave').click();
     await p.locator('#xRel').selectOption('off');await p.locator('#yRel').selectOption('off');
     await p.locator('#setSelect').selectOption('');await p.locator('#setSelect').selectOption('Bundle C round trip');
     assert.equal(await p.locator('#xRel').inputValue(),'median');assert.equal(await p.locator('#yRel').inputValue(),'best');

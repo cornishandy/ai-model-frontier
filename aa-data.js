@@ -108,7 +108,7 @@
     'critptAgenticHard', 'critptAgentic', 'globalMmluLiteScore', 'healthbenchProfessional', 'code2videoElo', 'aa3dElo', 'cybergymE2e',
   ]);
 
-  const isNonBenchKey = (k) => NON_BENCH.has(k) || /(Speed|Time|Latency|Price|Cost|Tokens|Turns|RefusalRate)$/.test(k);
+  const isNonBenchKey = (k) => NON_BENCH.has(k) || /(Speed|Time|Latency|Price|Cost|Tokens|TokensPerTask|Turns|RefusalRate)$/.test(k);
 
   const humanizeKey = (k) => k.replace(/^cap_/, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/([a-zA-Z])(\d)/g, '$1 $2')
     .replace(/^./, (c) => c.toUpperCase());
