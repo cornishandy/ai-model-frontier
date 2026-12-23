@@ -241,7 +241,7 @@ async function readCache(home, noProjects, warn) {
     const available = fs.existsSync(file);
     const wanted = [];
     for (const [r] of rows) {
-      const maxLen = c.version === 17 ? 14 : 15;
+      const maxLen = entry.p === 'grok' && c.version >= 18 ? 15 : 14; // The 15th column is Grok's call count.
       const layoutOk = c.version === 5
         ? Array.isArray(r) && r.length === 11 && (r[10] === 0 || r[10] === 1)
         : Array.isArray(r) && r.length >= 11 && r.length <= maxLen && (r[10] === 0 || r[10] === 1 || r[10] === 2) && (r.length <= 11 || r[11] === null || (isCount(r[11]) && r[11] < c.models.length)) && (r.length <= 12 || r[12] === null || typeof r[12] === 'string') && (r.length <= 13 || r[13] === null || (isCount(r[13]) && r[13] <= r[5])) && (r.length <= 14 || r[14] === null || (isCount(r[14]) && r[14] > 0));
@@ -249,7 +249,7 @@ async function readCache(home, noProjects, warn) {
       tokens(r.slice(3, 8), 'T3 usage cache');
       if (c.models[r[1]] === '<synthetic>') continue;
       if (available) hasRaw.add(`${root.instance}:${c.models[r[1]]}`);
-      const sampleKey = `${root.instance}:${c.models[r[1]]}:${r[10]}:${r[8] === null ? 0 : 1}`;
+      const sampleKey = `${root.instance}:${c.models[r[1]]}:${r[10]}:${r[8] === null ? 0 : 1}:${r[7] > 0 ? 1 : 0}`;
       if (!sampled.has(sampleKey) && available) { const sample = [...r]; sample.model = c.models[r[1]]; wanted.push(sample); sampled.add(sampleKey); }
     }
     if (!rows.length) continue;

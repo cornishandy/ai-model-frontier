@@ -1070,6 +1070,14 @@ test('T3 v22 cache: Claude thinking tokens are checked against raw logs and neve
   const priced=build(6,0);for(const e of Object.values(priced.files)) if(e.p!=='grok') e.r.forEach((row,n)=>{row[9]=999+n;});
   put(v22File,priced);const ignored=await read();
   assert.deepEqual(ignored.payload.days,thinking.payload.days);assert.deepEqual(ignored.payload.hours,thinking.payload.hours);
+  // Rows with thinking are sampled even when an earlier row without any already matched.
+  const lateWrong=build(0,0);lateWrong.files[claudeFile].r.push([ts+3000,0,0,2,90,10,8,4,'msg4:req4',null,0,null]);
+  const noThinking={...structuredClone(older),timestamp:new Date(ts+3000).toISOString(),requestId:'req4'};noThinking.message.id='msg4';
+  writeRaw({thinking_tokens:0});fs.appendFileSync(claudeFile,JSON.stringify(noThinking)+'\n');put(v22File,lateWrong);
+  await assert.rejects(collect({...options,home:h}),/claude cache: sampled rows do not match raw logs/);
+  // Only Grok has a call-count column.
+  const extraCalls=build(6,0);writeRaw({thinking_tokens:6});extraCalls.files[claudeFile].r[0].push(2);put(v22File,extraCalls);
+  await assert.rejects(collect({...options,home:h}),/row layout changed/);
   // T3 keeps recent changes in a second file with its own dictionaries; without it, totals go stale.
   const changesFile=v22File+'.changes',newFile=path.join(path.dirname(claudeFile),'later.jsonl');
   const later={...structuredClone(older),timestamp:new Date(ts+2000).toISOString(),requestId:'req3'};later.message.id='msg3';later.message.usage.output_tokens_details={thinking_tokens:3};
